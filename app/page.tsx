@@ -1,5 +1,6 @@
+import Image from "next/image";
 import Link from "next/link";
-
+import VibeCodingComparison from "@/components/VibeCodingComparison";
 
 interface PlugIn {
   icon: string;
@@ -35,38 +36,43 @@ const PLUGIN: PlugIn[] = [
   },
 ];
 
-
 export default function LandingPage() {
   return (
     <div>
       <section className="hero relative min-h-[70vh]">
-        <div className="hero-content text-center py-20">
+        <div className="hero-content px-4 py-16 text-center sm:py-20 lg:py-24">
           <div className="max-w-3xl">
-            <span className="mb-6 inline-flex items-center gap-2 rounded-full border border-purple-500/25 bg-purple-500/10 px-4 py-1.5 text-sm font-medium text-purple-300 shadow-[0_0_20px_rgba(139,92,246,0.15)]">
-              <span className="h-1.5 w-1.5 rounded-full bg-purple-400 shadow-[0_0_8px_rgba(167,139,250,0.9)]" />
+            <span className="mb-6 inline-flex items-center gap-2 rounded-full border border-brand/25 bg-brand/10 px-4 py-1.5 text-sm font-medium text-brand shadow-glow-sm">
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 rounded-full bg-brand shadow-[0_0_8px_rgba(167,139,250,0.9)]"
+              />
               Learn by building real projects
             </span>
-            <h1 className="text-4xl font-bold leading-tight tracking-tight sm:text-5xl lg:text-6xl">
+            <h1 className="text-balance text-4xl font-bold leading-tight tracking-tight sm:text-5xl lg:text-6xl">
               Learn &amp; Build With{" "}
-              <span className="bg-gradient-to-r from-purple-300 via-violet-300 to-fuchsia-300 bg-clip-text text-transparent drop-shadow-[0_0_25px_rgba(167,139,250,0.35)]">
-                YSNCode
-              </span>
+              <span className="text-gradient-brand">TaliBCode</span>
             </h1>
-            <p className="mx-auto max-w-xl py-6 text-lg leading-relaxed text-gray-400">
+            <p className="mx-auto max-w-xl py-6 text-lg leading-relaxed text-muted text-pretty">
               Build powerful projects. Learn from them, and be the leader of
               your agent. Build your confidence — don&apos;t just vibe code it.
             </p>
             <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
               <Link
                 href="/chat"
-                className="btn btn-lg w-full rounded-xl border-none px-8 text-white bg-gradient-to-r from-purple-600 to-violet-600 shadow-[0_0_25px_rgba(139,92,246,0.4)] transition-all duration-200 hover:from-purple-500 hover:to-violet-500 hover:shadow-[0_0_35px_rgba(139,92,246,0.6)] hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-purple-400 sm:w-auto"
+                className="group btn btn-lg w-full rounded-xl border-none bg-gradient-to-r from-brand-strong to-violet-600 px-8 text-white shadow-glow transition-all duration-200 hover:-translate-y-0.5 hover:from-brand hover:to-violet-500 hover:shadow-glow-lg focus-visible:ring-2 focus-visible:ring-brand sm:w-auto"
               >
                 Let&apos;s Build
-                <span aria-hidden="true">→</span>
+                <span
+                  aria-hidden="true"
+                  className="transition-transform duration-200 group-hover:translate-x-0.5"
+                >
+                  →
+                </span>
               </Link>
               <Link
                 href="/signin"
-                className="btn btn-lg w-full rounded-xl border-purple-500/40 bg-transparent text-purple-200 transition-all duration-200 hover:border-purple-400 hover:bg-purple-500/10 hover:text-purple-100 focus-visible:ring-2 focus-visible:ring-purple-400 sm:w-auto"
+                className="btn btn-lg w-full rounded-xl border-brand/40 bg-transparent text-brand-soft transition-all duration-200 hover:border-brand hover:bg-brand/10 hover:text-ink focus-visible:ring-2 focus-visible:ring-brand sm:w-auto"
               >
                 Get Started
               </Link>
@@ -74,56 +80,74 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
-      <div className="mx-auto mt-6 h-px w-24 bg-gradient-to-r from-transparent via-purple-500/60 to-transparent" />
-      <section className="relative px-4 py-20">
-        <div className="container mx-auto">
-          <div className="mb-14 text-center">
-            <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
-              Your{" "}
-              <span className="bg-gradient-to-r from-purple-300 to-violet-400 bg-clip-text text-transparent">
-                Agent 
+      <div
+        aria-hidden="true"
+        className="divider-glow mx-auto mt-6 h-px w-24"
+      />
+      <VibeCodingComparison />
+      <section
+        aria-labelledby="integrations-heading"
+        className="relative px-4 py-16 sm:px-6 sm:py-20 lg:px-8"
+      >
+        <div className="mx-auto max-w-7xl">
+          <div className="mb-12 text-center sm:mb-14">
+            <h2
+              id="integrations-heading"
+              className="text-balance text-3xl font-bold tracking-tight text-ink sm:text-4xl"
+            >
+              Your <span className="text-gradient-brand">agents</span> deserve
+              <span className="block">
+                better than a{" "}
+                <span className="text-gradient-brand">terminal</span>
               </span>
-              {" "}deserve
             </h2>
-            <h2 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
-              better than a{" "}
-              <span className="bg-gradient-to-r from-purple-300 to-violet-400 bg-clip-text text-transparent">
-                Terminal 
-              </span>
-            </h2>
-            <p className="mx-auto max-w-xl py-6 text-lg leading-relaxed text-gray-400">
-              YSN Code is free, open source and fast. Install it, plug in the
+            <p className="mx-auto max-w-xl py-6 text-lg leading-relaxed text-muted text-pretty">
+              TaliBCode is free, open source, and fast. Install it, plug in the
               harness you already pay for, and let your agents get to work.
             </p>
-            <div className="mx-auto mt-6 h-px w-24 bg-gradient-to-r from-transparent via-purple-500/60 to-transparent" />
+            <div
+              aria-hidden="true"
+              className="divider-glow mx-auto mt-2 h-px w-24"
+            />
           </div>
           <div className="group/marquee relative overflow-hidden py-2">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 z-10 w-24 bg-gradient-to-r from-[#0a0612] to-transparent"
+              className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-canvas to-transparent sm:w-24"
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 right-0 z-10 w-24 bg-gradient-to-l from-[#0a0612] to-transparent"
+              className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-canvas to-transparent sm:w-24"
             />
-            <div className="animate-marquee flex w-max gap-6 group-hover/marquee:[animation-play-state:paused]">
-              {[...PLUGIN, ...PLUGIN].map(({ icon, title, login }: PlugIn, index: number) => (
-                <article
-                  key={`${title}-${index}`}
-                  aria-hidden={index >= PLUGIN.length ? true : undefined}
-                  className="group card w-72 shrink-0 rounded-2xl border border-purple-500/15 bg-[#120b1f]/70 backdrop-blur-sm shadow-[0_4px_24px_rgba(0,0,0,0.4)] transition-all duration-300 hover:-translate-y-1 hover:border-purple-500/40 hover:shadow-[0_8px_40px_rgba(139,92,246,0.2)]"
-                >
-                  <div className="card-body gap-3">
-                    <span className="grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-purple-600/25 to-violet-800/25 text-xl ring-1 ring-purple-500/25 transition-shadow group-hover:shadow-[0_0_18px_rgba(139,92,246,0.35)]">
-                      <img src={icon} alt={title} className="h-8" />
-                    </span>
-                    <h3 className="card-title text-lg text-purple-300">{title}</h3>
-                    <div className="badge mt-auto w-fit rounded-lg border-purple-500/30 bg-purple-500/10 px-3 py-2.5 font-mono text-xs text-purple-300">
-                      {login}
+            <div className="animate-marquee flex w-max gap-6 group-hover/marquee:[animation-play-state:paused] group-focus-within/marquee:[animation-play-state:paused]">
+              {[...PLUGIN, ...PLUGIN].map(
+                ({ icon, title, login }, index) => (
+                  <article
+                    key={`${title}-${index}`}
+                    aria-hidden={index >= PLUGIN.length || undefined}
+                    className="group card w-64 shrink-0 rounded-2xl border border-brand/15 bg-panel/70 shadow-glow-sm backdrop-blur-sm transition-all duration-300 hover:-translate-y-1 hover:border-brand/40 hover:shadow-glow sm:w-72"
+                  >
+                    <div className="card-body gap-3">
+                      <span className="grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-brand-strong/25 to-violet-800/25 ring-1 ring-brand/25 transition-shadow group-hover:shadow-glow-sm">
+                        <Image
+                          src={icon}
+                          alt=""
+                          width={32}
+                          height={32}
+                          unoptimized
+                          className="h-8 w-8"
+                        />
+                      </span>
+                      <h3 className="card-title text-lg text-brand">
+                        {title}
+                      </h3>
+                      <div className="badge mt-auto w-fit rounded-lg border-brand/30 bg-brand/10 px-3 py-2.5 font-mono text-xs text-brand">
+                        {login}
+                      </div>
                     </div>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                ),
+              )}
             </div>
           </div>
         </div>
