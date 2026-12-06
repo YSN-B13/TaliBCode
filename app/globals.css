@@ -1,38 +1,192 @@
 @import "tailwindcss";
-@plugin "daisyui";
-
-:root {
-  --foreground: #171717;
+@plugin "daisyui" {
+  themes: dark --default;
 }
 
-@keyframes marquee {
-  from {
-    transform: translateX(0);
+@theme {
+  --color-canvas: #0a0612;
+  --color-canvas-deep: #07040d;
+  --color-panel: #120b1f;
+  --color-ink: #f5f3ff;
+  --color-muted: #b6acc8;
+  --color-subtle: #8d84a0;
+  --color-brand: #a78bfa;
+  --color-brand-strong: #8b5cf6;
+  --color-brand-soft: #c4b5fd;
+  --color-accent: #d946ef;
+
+  --shadow-glow-sm: 0 4px 30px rgb(139 92 246 / 0.12);
+  --shadow-glow: 0 8px 40px rgb(139 92 246 / 0.22);
+  --shadow-glow-lg: 0 0 28px rgb(139 92 246 / 0.55);
+
+  --animate-marquee: marquee 35s linear infinite;
+
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
   }
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+      "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: rgb(139 92 246 / 0.35);
+    color: #fff;
+  }
+}
+
+html {
+  background-color: var(--color-canvas);
+  scroll-behavior: smooth;
+}
+
+.text-gradient-brand {
+  background-image: linear-gradient(
+    90deg,
+    var(--color-brand-soft),
+    #ede9fe 50%,
+    var(--color-brand)
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+.divider-glow {
+  background-image: linear-gradient(
+    90deg,
+    transparent,
+    rgb(139 92 246 / 0.5),
+    transparent
+  );
+}
+
+.cosmic-backdrop {
+  background-image:
+    radial-gradient(
+      ellipse 80% 60% at 50% -10%,
+      rgb(139 92 246 / 0.2),
+      transparent
+    ),
+    radial-gradient(circle at 0% 45%, rgb(91 33 182 / 0.16), transparent 45%),
+    radial-gradient(circle at 100% 80%, rgb(217 70 239 / 0.08), transparent 45%);
+}
+
+.cosmic-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(
+      1px 1px at 20% 30%,
+      rgb(255 255 255 / 0.5) 0,
+      transparent 100%
+    ),
+    radial-gradient(
+      1px 1px at 70% 15%,
+      rgb(216 180 254 / 0.6) 0,
+      transparent 100%
+    ),
+    radial-gradient(
+      1.5px 1.5px at 40% 70%,
+      rgb(255 255 255 / 0.35) 0,
+      transparent 100%
+    ),
+    radial-gradient(
+      1px 1px at 85% 55%,
+      rgb(196 181 253 / 0.5) 0,
+      transparent 100%
+    ),
+    radial-gradient(
+      1px 1px at 10% 85%,
+      rgb(255 255 255 / 0.4) 0,
+      transparent 100%
+    ),
+    radial-gradient(
+      1.5px 1.5px at 55% 45%,
+      rgb(233 213 255 / 0.4) 0,
+      transparent 100%
+    );
+  background-size: 550px 550px;
+  opacity: 0.4;
+}
+
+.dot-grid {
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    rgb(168 85 247 / 0.25) 1px,
+    transparent 0
+  );
+  background-size: 32px 32px;
+}
+
+.comparison-flow-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 3px;
+  height: 3px;
+  border-radius: 9999px;
+  background-color: var(--color-brand-soft);
+  box-shadow: 0 0 8px rgb(196 181 253 / 0.9);
+  opacity: 0;
+  animation: comparison-flow 3.6s ease-in-out infinite;
+}
+
+.comparison-orbit {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: comparison-orbit 38s linear infinite;
+}
+
+@keyframes comparison-flow {
+  0% {
+    opacity: 0;
+    transform: translate(-38px, -50%);
+  }
+  18% {
+    opacity: 0.9;
+  }
+  82% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(38px, -50%);
+  }
+}
+
+@keyframes comparison-orbit {
   to {
-    transform: translateX(-50%);
+    transform: rotate(360deg);
   }
-}
-
-.animate-marquee {
-  animation: marquee 35s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-marquee {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-marquee,
+  .comparison-flow-dot,
+  .comparison-orbit {
     animation: none;
   }
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
 }
