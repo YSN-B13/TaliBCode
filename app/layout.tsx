@@ -9,7 +9,7 @@ export const metadata: Metadata = {
     template: "%s | TaliBCode",
   },
   description:
-    "TaliBCode is an open-source platform for building with coding agents — learn, build, and lead your agent.",
+    "A learning studio for student developers to trace code, test ideas, and practice independent problem-solving.",
   applicationName: "TaliBCode",
 };
 
@@ -28,10 +28,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Skip to content
         </a>
-        <div
-          aria-hidden="true"
-          className="cosmic-backdrop pointer-events-none fixed inset-0 z-0 overflow-hidden"
-        />
         <Header />
         <main id="main-content" className="relative z-10 flex-1">
           {children}
