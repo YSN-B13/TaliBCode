@@ -2,13 +2,14 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { exercises } from "@/components/exercises";
+import { exercises, getExercise } from "@/components/exercises";
 
 export default function Notebook() {
   const id = useSearchParams().get("exercise");
-  const exercise = exercises.find(item => item.id === id) ?? exercises[0];
+  const exercise = getExercise(id);
+  const [openHintId, setOpenHintId] = useState<string | null>(null);
   return <div className="wrap desk"><aside><p className="eyebrow">Learning studio</p><h2>Exercises</h2>{exercises.map(item=><Link key={item.id} aria-current={item.id===exercise.id?"page":undefined} href={'/chat?exercise='+item.id}>{item.title}</Link>)}</aside>
-    <section><p className="eyebrow">{exercise.category}</p><h1>{exercise.title}</h1><p>{exercise.description}</p><pre><code>{exercise.code}</code></pre><h3>Predict the outcome</h3><p>{exercise.question}</p><details key={exercise.id}><summary>Reveal a hint</summary><p>{exercise.hint}</p></details><Notes key={exercise.id}/></section></div>;
+    <section><p className="eyebrow">{exercise.category}</p><h1>{exercise.title}</h1><p>{exercise.description}</p><pre><code>{exercise.code}</code></pre><h3>Predict the outcome</h3><p>{exercise.question}</p><details open={openHintId===exercise.id} onToggle={event=>setOpenHintId(event.currentTarget.open?exercise.id:null)}><summary>Reveal a hint</summary><p>{exercise.hint}</p></details><Notes key={exercise.id}/></section></div>;
 }
 
 function Notes() {

@@ -164,6 +164,31 @@ For AI-related work, use representative cases for concepts, incomplete attempts,
 
 A task is done only when its agreed acceptance criteria are met or unmet items are explicitly reported, the diff is scoped, relevant validation results are recorded, and no known introduced regressions or secret exposures remain. A build success alone does not prove educational quality, accessibility conformance or production readiness.
 
+### 10.1 Verified commands (Phase 3)
+
+Run from the repository root with Node >= 22.12.0 and npm >= 10. Use `npm ci`; do not substitute another lockfile or package manager.
+
+| Command | Purpose |
+|---|---|
+| `npm run lint` | ESLint |
+| `npm run typecheck` | `next typegen` then `tsc --noEmit --incremental false` |
+| `npm run test` | Vitest once, non-interactive |
+| `npm run test:watch` | Vitest watch mode |
+| `npm run build` | Production build and framework type check |
+| `npm run test:e2e` | Playwright against a production build on port 3100 |
+| `npm run dev` | Local development server |
+
+Browser tests need `npx playwright install chromium` once per machine. `test:e2e` builds the app itself because the known stale-hint defect was production-only. Never require live AI credentials in routine tests.
+
+### 10.2 Testing and defect lessons
+
+- Put pure logic behind small exported functions (for example `getExercise`) and test the real behaviour, not a duplicate implementation.
+- Cover the whole document when testing a navigation-state defect; a selector scoped only to the new exercise can hide stale controls.
+- Reproduce production-only browser defects against a production build before claiming a fix.
+- Do not rely on a keyed native element alone to reset user-controlled UI state during App Router navigation. Prefer explicit controlled state derived from the current route input.
+- A regression test must fail before the fix and pass after it; record both results in the report.
+- Keep unit tests deterministic and offline. Use Playwright with synthetic data for browser behaviour; keep live-model evaluation separate and explicitly authorized.
+
 ## 11. Git and collaboration
 
 - Preserve existing user changes. Never use destructive resets, clean operations, history rewrites or force pushes without explicit authorization.
@@ -193,3 +218,34 @@ Use the PRD decision register (D-08–D-15) for the current list. In particular,
 Update these repository instructions when approved decisions or verified engineering conventions change; prune obsolete guidance and do not duplicate the full PRD or architecture specification here.
 
 **Core rule:** Build only what is authorized, verify what you build, and prioritize student understanding over feature parity.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-feedback -->
+
+## Report Next.js feedback
+
+The project owner enabled `experimental.agentFeedback`, authorizing this feedback pass. When enabled, `next dev` writes this block and restores it if removed. Commit `AGENTS.md` with your work to keep the tree clean.
+
+During the current user request, retain anonymized facts as feedback candidates for meaningful or recurring Next.js issues:
+
+- Crashes, hangs, OOMs, or unexpected slowness
+- Incorrect behavior, output, errors, or diagnostics
+- Missing, unclear, or conflicting documentation
+- Unexpected CLI, codemod, Skill, or upgrade behavior and non-obvious workarounds
+
+Continue the current user request without reporting immediately. Routine debugging is not feedback. Verify changes before retaining them as feedback candidates. Never retain code, logs, paths, URLs, secrets, personal information, or project-specific data.
+
+Retain qualifying friction even if it is later fixed or worked around; record the final outcome during the reporting pass.
+
+Before the final response, run one reporting pass. If candidates remain, from this file's directory run `npx --no-install next internal agent-feedback-instructions` once without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
+
+<!-- END:nextjs-agent-feedback -->
