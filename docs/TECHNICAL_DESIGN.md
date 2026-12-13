@@ -2,10 +2,10 @@
 
 | Document information | Value |
 |---|---|
-| Version | 0.2 — Phase 3 corrections, proposed for founder review |
-| Status | Architecture proposal. No AI application code, provider or product requirement is approved by this document; Phase 3 installed development-only test tooling under ADR-011. |
-| Date | 11 December 2026 |
-| Baseline revision | `6b8659629e3446a4d50007822aa346008085060d` on `main`; Phase 2 and Phase 3 documents and tooling are uncommitted working-tree changes. |
+| Version | 0.3 — Phase 4 simulated-prototype corrections, proposed for founder review |
+| Status | Architecture proposal. No real provider, credential, spend or product requirement is approved by this document. Phase 3 installed development-only test tooling under ADR-011; Phase 4 implements a credential-free simulated prototype against this contract. |
+| Date | 13 December 2026 |
+| Baseline revision | `6b8659629e3446a4d50007822aa346008085060d` on `main`; Phase 2–4 documents and code are uncommitted working-tree changes. |
 | Parent documents | [Product Vision v0.2](./PRODUCT_VISION.md), [PRD v0.2](./PRD.md), [Phase 0 assessment](./reports/PHASE_00_REPOSITORY_ASSESSMENT.md), [Phase 1 research](./reports/PHASE_01_RESEARCH_REPORT.md) |
 | Related decisions | [Phase 2 architecture decisions](./decisions/PHASE_02_ARCHITECTURE_DECISIONS.md) |
 | Implementation phase | AI implementation not authorized. Phase 3 delivered engineering foundation only; this design remains for review. |
@@ -26,7 +26,7 @@ TaliBCode should keep its existing Next.js 16 App Router application and add one
 The core design commitments are:
 
 - **One conversation endpoint, server-authoritative history.** The browser never supplies a system prompt, never selects an arbitrary model ID, and never defines its own spend budget. It sends a message plus its signed guest cookie; the server decides everything else.
-- **One streaming protocol.** The production stream is the AI SDK UI Message Stream consumed by `useChat`; the custom NDJSON design is withdrawn so there is no second parser or transport to maintain (§10.1, ADR-005).
+- **One streaming protocol.** The stream is the AI SDK UI Message Stream wire format. Phase 4 implements it with one in-repo serializer and one in-repo parser because the `ai` dependency is not yet approved; adopting the SDK remains Proposed (ADR-005). The custom NDJSON design is withdrawn so there is never a second parser or transport (§10.1).
 - **Free means free.** The free access lane is bound to free-tier provider capacity and can end only with an explicit, user-visible “free capacity unavailable / try again later” outcome. There is no automatic fallback to a paid provider, paid model or paid account.
 - **Spending is reserved, reconciled and fail-closed.** A request atomically reserves budget before dispatch. Usage is settled when known; unknown billing remains counted until reconciled. Accounting that only increments afterwards cannot enforce a cap under concurrency, multiple instances or restarts (§13).
 - **Modes are policy, not providers.** Learning Mode and Execution Mode are prompt/response policies in our own code. They must remain testable without a live model.
@@ -41,6 +41,20 @@ The rest of this document specifies the layers, interfaces, contracts, policies,
 - It does not give the model repository, filesystem or terminal access.
 - It does not define final assistant behavior for solution requests; the exact boundary is D-10.
 - It does not install any dependency. Version numbers are investigation evidence, not approved pins.
+
+### 1.2 Phase 4 implementation status (simulated prototype)
+
+Phase 4 implements the vertical slice against this contract **without any real inference**:
+
+- `lib/learning/` is a pure, versioned policy module (mode policy, prompt builder, guardrails) with no framework, network or UI imports.
+- `lib/application/` owns request validation, the turn lifecycle, reservation/settlement and conversation queries behind ports. `lib/infrastructure/` supplies deterministic simulated gateway, in-memory stores, telemetry and the only UI-stream serializer. `lib/server/` owns the signed guest cookie and same-origin checks.
+- `POST /api/chat`, `GET|DELETE /api/chat/conversation` and `GET /api/capabilities` exist. The model catalogue contains two enabled free simulators and one visible-but-disabled paid entry (D-11).
+- The UI Message Stream subset is serialized and parsed in-repo. No `ai` or `@ai-sdk/react` package is installed or imported.
+- The presentation layer is bilingual EN/FR from a typed catalogue; the root document remains `lang="en"` and the chat page syncs `document.documentElement.lang` client-side from the request/cookie.
+- Stores are process-memory only and `assertLocalPrototype()` refuses to run when `TALIB_DEPLOYMENT=hosted` (ADR-014). A hosted deployment still requires durable, transactional storage.
+- Prototype-only `/simulate …` commands exercise denial, provider failure, slow streaming and empty output. They are guest-scoped and are not a product feature.
+
+The authoritative behaviour and evidence live in [CONVERSATIONAL_PROTOTYPE.md](./specs/CONVERSATIONAL_PROTOTYPE.md) and [PHASE_04_CONVERSATIONAL_PROTOTYPE_REPORT.md](./reports/PHASE_04_CONVERSATIONAL_PROTOTYPE_REPORT.md).
 
 ---
 
@@ -297,9 +311,9 @@ Versions below were read from the npm registry and official documentation during
 
 | Technology | Candidate version | License | Why considered | Risks / security notes | Status |
 |---|---|---|---|---|---|
-| `ai` (Vercel AI SDK core) | 7.1.4 | Apache-2.0 | Streaming, UI message stream protocol, provider abstraction, test helpers | Requires Node ≥ 22. Project now pins Node 22.12.0. Fast-moving major versions; peer `zod ^3.25.76 \|\| ^4.1.8`. Provider SDKs are separate packages. Credential-free spike passed (11 packages, `MockLanguageModelV4`). | Proposed |
-| `@ai-sdk/react` | 4.0.200 | Apache-2.0 | `useChat` / transport bindings for the selected UI message stream | Adds `swr`/`throttleit`/MCP dependencies; couples client state to SDK message shape. Peer accepts React 19.3.0. Must be wrapped so learning/domain types stay independent. | Proposed |
-| `@ai-sdk/openai-compatible` | 3.0.104 | Apache-2.0 | Generic OpenAI-compatible provider (including Workers AI REST endpoint) | Compatibility varies by vendor; streaming and usage fields may be incomplete. | Proposed |
+| `ai` (Vercel AI SDK core) | 7.1.4 | Apache-2.0 | Streaming, UI message stream protocol, provider abstraction, test helpers | Requires Node ≥ 22. Project now pins Node 22.12.0. Fast-moving major versions; peer `zod ^3.25.76 \|\| ^4.1.8`. Provider SDKs are separate packages. Credential-free spike passed (11 packages, `MockLanguageModelV4`). Not installed in Phase 4; the wire format is implemented in-repo. | Proposed |
+| `@ai-sdk/react` | 4.0.200 | Apache-2.0 | `useChat` / transport bindings for the selected UI message stream | Adds `swr`/`throttleit`/MCP dependencies; couples client state to SDK message shape. Peer accepts React 19.3.0. Must be wrapped so learning/domain types stay independent. Not installed in Phase 4. | Proposed |
+| `@ai-sdk/openai-compatible` | 3.0.104 | Apache-2.0 | Generic OpenAI-compatible provider (including Workers AI REST endpoint) | Compatibility varies by vendor; streaming and usage fields may be incomplete. Not installed in Phase 4. | Proposed |
 | `@openrouter/ai-sdk-provider` | 3.1.0 | Apache-2.0 | Provider adapter if OpenRouter is approved (D-11) | Third-party service sees prompts; account-level limits and model routing must be controlled server-side. | Proposed, provider-dependent |
 | `workers-ai-provider` | 4.0.1 | MIT | Cloudflare Workers AI adapter | Package README marks it deprecated in favour of `createAI` from the Agents SDK. Node/Next usage without a Workers binding needs the OpenAI-compatible endpoint or a custom adapter. | Not recommended as-is |
 | `zod` | 4.6.7 | MIT | Runtime request/response validation | Schema drift and error-message leakage if raw issues are returned to clients. | Proposed |
@@ -312,7 +326,7 @@ Versions below were read from the npm registry and official documentation during
 
 - **Keep the framework.** Next.js already provides routing, streaming responses and a server boundary. Replacing it would add risk without product value.
 - **Do not adopt a harness.** Coding-agent harnesses assume repository access and tool execution, which are explicitly out of scope for the student-facing MVP and would enlarge the attack surface.
-- **Use one streaming protocol, one parser.** The Phase 3 spike showed the AI SDK UI Message Stream works credential-free with `useChat` and `DefaultChatTransport`; a custom NDJSON stream would require a second client transport and duplicates cancellation/terminal-state logic. The contract is now the UI stream (§10.1, ADR-005). If the SDK is rejected, the replacement must be a single new decision, not a parallel implementation.
+- **Use one streaming protocol, one parser.** The Phase 3 spike showed the AI SDK UI Message Stream works credential-free with `useChat` and `DefaultChatTransport`; a custom NDJSON stream would require a second client transport and duplicates cancellation/terminal-state logic. The contract is now the UI stream (§10.1, ADR-005). Phase 4 honors that contract while the `ai` dependency is unapproved: the format is produced by one serializer and read by one parser inside this repository. Adopting the SDK later replaces those two modules, it does not add a second protocol.
 - **Keep the provider port.** `ai` is the leading candidate because it offers a provider-neutral stream and test doubles (`MockLanguageModelV4`, `simulateReadableStream`). The `ChatModelGateway` port still isolates the SDK from policy and UI, so a hand-written adapter remains possible later.
 - **Validate at every trust boundary.** `zod` (or an equivalent schema library) is proposed for request parsing and provider-chunk normalization. Hand-written validators are acceptable if a dependency is unwanted; the contract matters, not the library.
 - **Avoid UI frameworks that own the runtime.** `assistant-ui` is capable but would duplicate our state, accessibility and design-system work. Build the panel with existing React/Tailwind conventions.
@@ -569,7 +583,7 @@ Every terminal state settles or releases the reservation. `Cancelled` and `Faile
 
 The MVP exposes one conversation endpoint plus supporting endpoints. All are Next.js Route Handlers. The initial version is unversioned (`/api/chat`).
 
-**Transport decision (Phase 3 correction).** The production stream uses the **AI SDK UI Message Stream protocol** (`text/event-stream` with `data:` JSON chunks and a final `[DONE]`) served by `toUIMessageStreamResponse`, consumed by `useChat` with the default transport. The earlier custom NDJSON design is withdrawn: it cannot be consumed by `useChat` without a second parser/transport implementation, and maintaining both would violate the single-protocol rule. Evidence and alternatives are in [AI_INFRASTRUCTURE_SPIKE.md](./research/AI_INFRASTRUCTURE_SPIKE.md). This selection remains **Proposed** with ADR-005 until the AI SDK dependency is approved.
+**Transport decision (Phase 3 correction, Phase 4 implementation).** The stream uses the **AI SDK UI Message Stream protocol** (`text/event-stream` with `data:` JSON chunks and a final `[DONE]`). The earlier custom NDJSON design is withdrawn. In Phase 4, because the SDK dependency is not approved, `lib/infrastructure/ai/ui-stream.ts` is the only serializer and `lib/client/ui-stream.ts` is the only parser; they implement the same contract that `toUIMessageStreamResponse`/`useChat` would. Evidence and alternatives are in [AI_INFRASTRUCTURE_SPIKE.md](./research/AI_INFRASTRUCTURE_SPIKE.md). This selection remains **Proposed** with ADR-005 until the AI SDK dependency is approved.
 
 ### 10.1 `POST /api/chat`
 
@@ -606,7 +620,7 @@ Validation rules:
 
 **Success response** — `200`, `Content-Type: text/event-stream; charset=utf-8`, `Cache-Control: no-store, no-transform`, `X-Request-Id`, `X-Talib-Conversation-Id`.
 
-The body is an AI SDK UI message stream. The application contract is the subset below. The Phase 3 spike observed that `toUIMessageStreamResponse` also emits `start-step`/`finish-step` framing; those are harmless SDK framing chunks and may be forwarded or filtered, but they never replace the single terminal `finish`/`error`. Unknown or non-contract chunk types must not be invented by the application:
+The body is an AI SDK UI message stream. The application contract is the subset below. The Phase 3 spike observed that `toUIMessageStreamResponse` also emits `start-step`/`finish-step` framing; those are harmless SDK framing chunks and may be forwarded or filtered, but they never replace the single terminal `finish`/`error`. Unknown or non-contract chunk types must not be invented by the application. Phase 4 adds one application chunk, `data-guardrail`, which carries a guardrail code and never rewrites text. `errorText` in the `error` chunk is a localized, user-safe message; the machine-readable code travels in `data.code`.
 
 ```ts
 type TalibUIChunk =
@@ -756,7 +770,7 @@ Port rules:
 
 ### 11.2 One stream protocol, one serializer
 
-The application maps normalized `ModelChunk`s to the AI SDK UI message stream defined in §10.1. There is exactly one production serializer. The earlier NDJSON serializer is not implemented and must not be added alongside the UI stream. The AI SDK is used for the wire protocol and provider transport, not as a second policy layer.
+The application maps normalized `ModelChunk`s to the AI SDK UI message stream defined in §10.1. There is exactly one production serializer. The earlier NDJSON serializer is not implemented and must not be added alongside the UI stream. In Phase 4 that serializer is `lib/infrastructure/ai/ui-stream.ts`, because installing `ai` is not authorized; the SDK remains the proposed replacement, not a second protocol. The model provider layer is likewise a proposed adapter over the `ChatModelGateway` port, and Phase 4 uses a deterministic simulator instead.
 
 ### 11.3 Two lanes, no automatic crossing
 
@@ -1606,15 +1620,15 @@ The learning policy and provider port are the two pieces intentionally designed 
 
 ### 21.4 Recommended sequence after founder approval
 
-The AI capability is not authorized by this document. Phase 3 delivered the runtime and test baseline (step 2). If the remaining steps are approved, the recommended order is:
+The AI capability is not authorized by this document. Phase 3 delivered the runtime and test baseline (step 2). Phase 4 delivered a **simulated** vertical slice of steps 3–6 (pure learning policy, ports with in-memory adapters, route and UI stream, bilingual UI) with no provider. If the remaining steps are approved, the recommended order is:
 
 1. **Founder decisions first:** D-10 (mode default/boundary), D-11 (provider/funding/free definition), D-14 (hosting/accounts/data), D-12 (localization coverage). Implementation that depends on these should not start earlier.
 2. **Runtime and test baseline (done in Phase 3):** Node pin, `typecheck`/`test`/`test:e2e` scripts, Vitest, Playwright, production-build regression suite, zero-vulnerability audit. No provider credentials required.
-3. **Pure learning policy:** implement types, prompt builder, mode policy and guardrails with snapshot tests for EN/FR. This is the lowest-risk, highest-learning-value slice.
-4. **Guest, conversation and ledger ports:** interfaces plus in-memory adapters for development and deterministic concurrency tests; a durable transactional adapter before any hosted deployment.
-5. **Route and streaming:** implement `POST /api/chat` with the fake gateway and the AI SDK UI stream; contract and integration tests; then wire one approved provider.
-6. **UI integration:** conversation panel, composer, mode/language/model controls, states, accessibility; Playwright with mocked provider.
-7. **Provider go-live:** credentials in server env, lane configuration, budget caps, kill switch, monitoring; run a small authorized live evaluation.
+3. **Pure learning policy (done in Phase 4):** types, prompt builder, mode policy and guardrails with EN/FR tests.
+4. **Guest, conversation and ledger ports (done in Phase 4 for local use):** interfaces plus in-memory adapters with deterministic concurrency and cancellation tests; a durable transactional adapter is still required before any hosted deployment.
+5. **Route and streaming (done in Phase 4 against a simulator):** `POST /api/chat`, conversation and capabilities routes, the single UI-stream serializer/parser, and contract/integration tests. Wiring one approved provider remains open.
+6. **UI integration (done in Phase 4):** conversation panel, composer, mode/language/model controls, states, accessibility and Playwright coverage. Live-model behaviour is unverified.
+7. **Provider go-live:** install or reject the SDK dependency, put credentials in server env, configure lanes, caps and kill switch, add durable storage, then run a small authorized live evaluation.
 8. **Pilot readiness:** privacy notice, retention confirmation, support runbook, cost alerts, incident rollback.
 
 Each step should end with evidence (tests, screenshots, measured latency/cost) and a review gate. Do not combine steps 1–8 into one unreviewable change.

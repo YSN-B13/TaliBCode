@@ -2,11 +2,11 @@
 
 | Document information | Value |
 |---|---|
-| Status | Proposed for founder review. No architecture ADR here is approved. ADR-011's test tooling was installed in Phase 3. |
-| Date | 11 December 2026 (Phase 3 revision) |
-| Baseline | `6b8659629e3446a4d50007822aa346008085060d` (`main`). Phase 2 and Phase 3 changes are uncommitted working-tree changes. |
-| Companion design | [TECHNICAL_DESIGN.md](../TECHNICAL_DESIGN.md) (version 0.2, Phase 3 corrections) |
-| Phase | 2 — proposed design; Phase 3 corrected ADR-005, ADR-006, ADR-007, ADR-011, ADR-014. No AI implementation authorized. |
+| Status | Proposed for founder review. No architecture ADR here is approved. ADR-011's test tooling was installed in Phase 3. Phase 4 implemented a credential-free prototype of ADR-001–ADR-014; that is evidence, not approval. |
+| Date | 13 December 2026 (Phase 4 revision) |
+| Baseline | `6b8659629e3446a4d50007822aa346008085060d` (`main`). Phase 2–4 changes are uncommitted working-tree changes. |
+| Companion design | [TECHNICAL_DESIGN.md](../TECHNICAL_DESIGN.md) (version 0.3, Phase 4 corrections) |
+| Phase | 2 — proposed design; Phase 3 corrected ADR-005, ADR-006, ADR-007, ADR-011, ADR-014. Phase 4 exercised them against a simulator. No real provider is authorized. |
 
 ## How to read this document
 
@@ -373,6 +373,29 @@ Use an opaque, signed, HttpOnly cookie for the guest id. Store turns server-side
 - Positive: cost and session integrity hold across restarts; the launch prerequisite is explicit rather than a later “optimization”.
 - Negative: a hosted pilot has more setup than an in-memory demo; adapter choice is coupled to the deployment decision (D-14).
 - Follow-up: choose Postgres/Redis or another transactional store before any hosted pilot; keep startup configuration checks that reject memory adapters outside development and tests.
+
+---
+
+## Phase 4 implementation notes (not approvals)
+
+Phase 4 built the local, simulated prototype described in [CONVERSATIONAL_PROTOTYPE.md](../specs/CONVERSATIONAL_PROTOTYPE.md). Every ADR above remains **Proposed**; the implementation is compatibility evidence and may change when the founder decides.
+
+| ADR | Phase 4 evidence | Still open |
+|---|---|---|
+| ADR-001 | Next.js App Router routes and a modular `lib/` layout | None for the prototype |
+| ADR-002 | One `POST /api/chat`; server-owned history; `GET`/`DELETE /api/chat/conversation` | Provider-backed history semantics |
+| ADR-003 | Pure `lib/learning/` with policy version and EN/FR tests | D-10 solution boundary and mode default |
+| ADR-004 | `ChatModelGateway` port; deterministic simulator adapter | Real provider adapter |
+| ADR-005 | One in-repo UI Message Stream serializer/parser | Whether to adopt `ai`/`@ai-sdk/react` |
+| ADR-006 | Signed guest cookie, 2 h idle / 8 h absolute TTL, in-memory | D-14 accounts and durability |
+| ADR-007 | Reserve → settle/release ledger with concurrency tests | Durable transactional ledger for hosting |
+| ADR-008 | Visible disabled paid lane; explicit free-lane denial with no fallback | D-11 provider and funding |
+| ADR-009 | Strict request validation with stable error codes | None for the prototype |
+| ADR-010 | Safe Markdown subset rendered without raw HTML | Rich-content policy if needed |
+| ADR-011 | Vitest unit/integration and Playwright production-build E2E | Separate `evals/` harness; D-08/D-09 |
+| ADR-012 | `talib_lang` cookie, typed EN/FR catalogues, client `lang` sync | D-12 coverage and fallback |
+| ADR-013 | Content-free telemetry fields only | Retention and access policy |
+| ADR-014 | `assertLocalPrototype()` rejects hosted deployment with in-memory stores | D-14 hosting and durable adapters |
 
 ---
 

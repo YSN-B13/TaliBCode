@@ -30,6 +30,7 @@ Before making changes, read the task and relevant repository instructions, then 
 | `docs/research/OPEN_SOURCE_RESEARCH.md` | Technical evidence and reuse candidates |
 | `docs/TECHNICAL_DESIGN.md` | Approved architecture and technical constraints |
 | `docs/DESIGN_SYSTEM.md` | Visual and interaction conventions |
+| `docs/specs/CONVERSATIONAL_PROTOTYPE.md` | Implemented behaviour and contracts of the simulated Phase 4 prototype |
 | `docs/ROADMAP.md` | Approved sequencing and milestones |
 | `README.md` | Setup and repository-specific development commands |
 
@@ -164,7 +165,7 @@ For AI-related work, use representative cases for concepts, incomplete attempts,
 
 A task is done only when its agreed acceptance criteria are met or unmet items are explicitly reported, the diff is scoped, relevant validation results are recorded, and no known introduced regressions or secret exposures remain. A build success alone does not prove educational quality, accessibility conformance or production readiness.
 
-### 10.1 Verified commands (Phase 3)
+### 10.1 Verified commands (Phase 4)
 
 Run from the repository root with Node >= 22.12.0 and npm >= 10. Use `npm ci`; do not substitute another lockfile or package manager.
 
@@ -176,9 +177,10 @@ Run from the repository root with Node >= 22.12.0 and npm >= 10. Use `npm ci`; d
 | `npm run test:watch` | Vitest watch mode |
 | `npm run build` | Production build and framework type check |
 | `npm run test:e2e` | Playwright against a production build on port 3100 |
+| `npm audit --audit-level=low` | Dependency audit; Phase 3–4 baseline is 0 vulnerabilities |
 | `npm run dev` | Local development server |
 
-Browser tests need `npx playwright install chromium` once per machine. `test:e2e` builds the app itself because the known stale-hint defect was production-only. Never require live AI credentials in routine tests.
+Browser tests need `npx playwright install chromium` once per machine. `test:e2e` builds the app itself because the known stale-hint defect was production-only. Never require live AI credentials in routine tests. The Phase 4 conversation is deterministic and simulated; `/simulate …` commands exist only in the prototype.
 
 ### 10.2 Testing and defect lessons
 
@@ -188,6 +190,11 @@ Browser tests need `npx playwright install chromium` once per machine. `test:e2e
 - Do not rely on a keyed native element alone to reset user-controlled UI state during App Router navigation. Prefer explicit controlled state derived from the current route input.
 - A regression test must fail before the fix and pass after it; record both results in the report.
 - Keep unit tests deterministic and offline. Use Playwright with synthetic data for browser behaviour; keep live-model evaluation separate and explicitly authorized.
+- Read-only conversation routes must not mint a guest identity. Mint only on the first write, or a page-load GET can race the first POST and rotate the cookie.
+- A turn that finishes after the student cleared the conversation must not resurrect it. Re-check the current store entry before the final save.
+- Cancelled or empty dispatched turns settle the reservation conservatively; only a provider failure with no output releases it. Test the distinction.
+- Test stream parsers with chunks that split a multi-byte character, unknown chunk types, missing `[DONE]`, and an abort mid-stream.
+- When a simulated failure is introduced for testability, scope it to the caller and keep the real denial path separate; do not consume shared quota to force an error.
 
 ## 11. Git and collaboration
 

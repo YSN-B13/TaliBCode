@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+import type { Conversation } from "@/lib/application/ports";
+import {
+  MemoryConversationStore,
+  MemoryRateLimiter,
+  MemorySpendLedger,
+} from "@/lib/infrastructure/memory/stores";
+
+function fakeClock(start = 0) {
+  let now = start;
+  return {
+    clock: { now: () => now },
+    advance(ms: number) {
+      now += ms;
+    },
+  };
+}
+
+describe("spend ledger", () => {
+  const ledger = () => new MemorySpendLedger({ globalFree: 100, guest: 50 });
+
+  it("holds funds and refuses more than the scope can afford", () => {
+    const instance = ledger();
+    expect(instance.reserve("guest:a", 40)).toBe(true);
+    expect(instance.reserve("guest:a", 20)).toBe(false);
+    expect(instance.remaining("guest:a")).toBe(10);
+  });
+
+  it("keeps scopes independent", () => {
+    const instance = ledger();
+    expect(instance.reserve("global:free", 80)).toBe(true);
+    expect(instance.reserve("guest:a", 40)).toBe(true);
+    expect(instance.remaining("global:free")).toBe(20);
+    expect(instance.remaining("guest:a")).toBe(10);
+  });
+
+  it("releases a hold that was never spent", () => {
+    const instance = ledger();
+    instance.reserve("guest:a", 30);
+    instance.release("guest:a", 30);
+    expect(instance.remaining("guest:a")).toBe(50);
+  });
+
+  it("converts a hold into the actual spend", () => {
+    const instance = ledger();
+    instance.reserve("guest:a", 40);
+    instance.settle("guest:a", 40, 12);
+    expect(instance.remaining("guest:a")).toBe(38);
+  });
+
+  it("never settles beyond the limit", () => {
+    const instance = ledger();
+    instance.reserve("guest:a", 40);
+    instance.settle("guest:a", 40, 500);
+    expect(instance.remaining("guest:a")).toBe(0);
+  });
+
+  it("can be exhausted to exercise a denial path", () => {
+    const instance = ledger();
+    instance.exhaust("guest:a");
+    expect(instance.reserve("guest:a", 1)).toBe(false);
+    expect(instance.remaining("guest:a")).toBe(0);
+  });
+});
+
+describe("rate limiter", () => {
+  it("allows the limit and reports when the next attempt is possible", () => {
+    const { clock, advance } = fakeClock();
+    const limiter = new MemoryRateLimiter(clock);
+
+    expect(limiter.take("guest:a", 2, 1_000)).toEqual({ allowed: true });
+    expect(limiter.take("guest:a", 2, 1_000)).toEqual({ allowed: true });
+    const denied = limiter.take("guest:a", 2, 1_000);
+    expect(denied.allowed).toBe(false);
+    expect(denied.retryAfterSeconds).toBe(1);
+
+    advance(1_000);
+    expect(limiter.take("guest:a", 2, 1_000)).toEqual({ allowed: true });
+  });
+
+  it("separates keys", () => {
+    const { clock } = fakeClock();
+    const limiter = new MemoryRateLimiter(clock);
+    limiter.take("guest:a", 1, 1_000);
+    expect(limiter.take("guest:b", 1, 1_000)).toEqual({ allowed: true });
+  });
+});
+
+describe("conversation store", () => {
+  function conversation(overrides: Partial<Conversation> = {}): Conversation {
+    return {
+      id: "c1",
+      guestHash: "hash-1",
+      createdAt: 0,
+      lastSeenAt: 0,
+      expiresAt: 1_000,
+      language: "en",
+      mode: "learning",
+      modelId: "sim-free-fast",
+      turns: [],
+      ...overrides,
+    };
+  }
+
+  it("finds a conversation by guest hash", () => {
+    const { clock } = fakeClock();
+    const store = new MemoryConversationStore(clock);
+    store.save(conversation());
+    expect(store.getForGuest("hash-1")?.id).toBe("c1");
+    expect(store.getForGuest("hash-2")).toBeUndefined();
+  });
+
+  it("treats an expired conversation as absent and removes it", () => {
+    const { clock, advance } = fakeClock();
+    const store = new MemoryConversationStore(clock);
+    store.save(conversation());
+    advance(1_001);
+    expect(store.getForGuest("hash-1")).toBeUndefined();
+    expect(store.getForGuest("hash-1")).toBeUndefined();
+  });
+
+  it("clears only the guest's conversation and reports whether one existed", () => {
+    const { clock } = fakeClock();
+    const store = new MemoryConversationStore(clock);
+    store.save(conversation());
+    expect(store.clearForGuest("hash-1")).toBe(true);
+    expect(store.clearForGuest("hash-1")).toBe(false);
+    expect(store.getForGuest("hash-1")).toBeUndefined();
+  });
+});

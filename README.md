@@ -1,8 +1,8 @@
 # TaliBCode
 
-TaliBCode is a learning-focused coding studio for university and engineering students, with particular attention to Moroccan students. The current application is a guest exercise notebook: students pick a programming exercise, predict what a snippet does, reveal an authored hint and keep temporary scratchpad notes.
+TaliBCode is a learning-focused coding studio for university and engineering students, with particular attention to Moroccan students. The application is a guest exercise notebook with a bilingual conversational tutor panel: students pick a programming exercise, predict what a snippet does, reveal an authored hint, keep temporary scratchpad notes, and discuss the exercise in English or French.
 
-This repository is in an engineering-foundation phase. It does **not** yet contain an AI conversation endpoint, model provider, account system, persistent conversations or code execution.
+This repository is in an engineering-foundation phase. The conversation panel is a **local, simulated prototype**: it has no model provider, no credentials, no real inference, no accounts, no persistent storage and no code execution. Every reply is deterministic, labelled as simulated, and produced inside this repository. The product's real AI capability still requires founder decisions D-08–D-15 and the Phase 2 architecture ADRs.
 
 ## Prerequisites
 
@@ -59,8 +59,9 @@ This may require `sudo` for the OS packages.
 | `npm run build` | Create a production build and run framework type checking. |
 | `npm run start` | Serve the production build (run `npm run build` first). |
 | `npm run test:e2e` | Build, start the production server on port 3100 and run Playwright browser tests. |
+| `npm audit --audit-level=low` | Audit installed packages; the Phase 3 and Phase 4 baselines report 0 vulnerabilities. |
 
-The browser tests deliberately run against a production build because the stale-hint regression only appeared in that mode. They never call a real model provider and need no AI credentials.
+The browser tests deliberately run against a production build because the stale-hint regression only appeared in that mode. They never call a real model provider and need no AI credentials. The chat tests drive the deterministic simulator, including prototype-only `/simulate …` commands.
 
 Typical local loop:
 
@@ -86,14 +87,22 @@ npm run test:e2e
 app/
   layout.tsx              Shared document shell, header, footer and skip link
   page.tsx                Landing page and exercise cards
-  chat/                   Exercise notebook (query parameter `exercise`)
-  (auth)/login, signin    Guest entry notices
+  chat/                   Exercise notebook and simulated conversation panel
+  api/chat/               POST turn stream, conversation GET/DELETE
+  api/capabilities/       Server-owned public capability catalogue
+lib/
+  learning/               Pure, versioned mode policy, prompt builder, guardrails
+  application/            Validation, turn lifecycle, conversation queries, ports
+  infrastructure/         Simulated gateway, in-memory stores, telemetry, stream serializer
+  server/                 Signed guest cookie, origin check
+  client/                 Conversation hook and stream parser
+  i18n/                   Typed EN/FR catalogues
 components/
-  exercises.ts            Static exercise catalogue and `getExercise`
+  exercises.ts            Static exercise catalogue and localized copy
   Header, Footer, VibeCodingComparison
-docs/                     Product, design, research and phase reports
+docs/                     Product, design, research, specs and phase reports
 tests/
-  unit/                   Vitest unit tests
+  unit/                   Vitest unit and integration tests
   e2e/                    Playwright browser regressions
 ```
 
@@ -107,24 +116,30 @@ The commands are the same on all platforms. On Windows, Playwright uses the down
 
 ## Known limitations
 
-- No AI response capability or model integration is implemented.
-- No accounts, durable conversations or database.
-- Notes are local React state and disappear when the exercise changes or the page reloads.
-- The interface is English-only; French is a planned launch language but localization is not implemented.
-- The chat route is a practice notebook, not a conversational assistant.
+- No real AI provider or inference. The conversation uses a deterministic simulator and a synthetic token ledger.
+- No accounts, durable conversations, database or hosted deployment. Conversation, guest and allowance state live in one process and reset on restart; `TALIB_DEPLOYMENT=hosted` is refused.
+- No code execution, file/repository/terminal access or tools. Replies cannot run or test student code.
+- Notes remain local React state and disappear when the exercise changes or the page reloads.
+- English and French UI copy exist; Arabic, Darija and RTL are not implemented.
+- Learning Mode's default and solution boundary, the free-lane definition, provider/funding and localization depth remain open founder decisions (D-10, D-11, D-12).
+- Prototype `/simulate …` commands are development-only and must be removed when a real provider is adopted.
 - The official `Logo.svg` and project license are still unresolved founder decisions (D-13).
+- The interface has not had a formal accessibility audit; the design system records what is implemented and what is unverified.
 
 ## Documentation
 
 - [Product vision](docs/PRODUCT_VISION.md)
 - [Product requirements and decision register](docs/PRD.md)
 - [Technical design](docs/TECHNICAL_DESIGN.md)
+- [Design system](docs/DESIGN_SYSTEM.md)
+- [Conversational prototype specification](docs/specs/CONVERSATIONAL_PROTOTYPE.md)
 - [Phase 2 architecture decisions](docs/decisions/PHASE_02_ARCHITECTURE_DECISIONS.md)
 - [Project context](docs/PROJECT_CONTEXT.md)
 - [Phase 0 repository assessment](docs/reports/PHASE_00_REPOSITORY_ASSESSMENT.md)
 - [Phase 1 research report](docs/reports/PHASE_01_RESEARCH_REPORT.md)
 - [Phase 2 technical design report](docs/reports/PHASE_02_TECHNICAL_DESIGN_REPORT.md)
 - [Phase 3 engineering foundation report](docs/reports/PHASE_03_ENGINEERING_FOUNDATION_REPORT.md)
+- [Phase 4 conversational prototype report](docs/reports/PHASE_04_CONVERSATIONAL_PROTOTYPE_REPORT.md)
 - [AI infrastructure spike](docs/research/AI_INFRASTRUCTURE_SPIKE.md)
 
 Repository-wide agent instructions live in [AGENTS.md](AGENTS.md).

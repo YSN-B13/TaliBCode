@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exercises, getExercise } from "../../components/exercises";
+import { exercises, findExercise, getExercise, getExerciseCopy } from "../../components/exercises";
 
 describe("exercise catalogue", () => {
   it("exposes three uniquely identified exercises", () => {
@@ -36,5 +36,20 @@ describe("exercise catalogue", () => {
   it("returns the hint that belongs to the resolved exercise", () => {
     expect(getExercise("design").hint).toContain("identify a student");
     expect(getExercise("test").hint).toContain("empty array");
+  });
+
+  it("looks up an id exactly and returns undefined when it is unknown", () => {
+    expect(findExercise("debug")?.id).toBe("debug");
+    expect(findExercise("does-not-exist")).toBeUndefined();
+    expect(findExercise(null)).toBeUndefined();
+  });
+
+  it("localizes copy without translating the code", () => {
+    const exercise = getExercise("debug");
+    const french = getExerciseCopy(exercise, "fr");
+    expect(french.title).toBe("Trouver le nom manquant");
+    expect(french.hint).toContain("la condition");
+    expect(exercise.code).toContain("for (let i");
+    expect(getExerciseCopy(exercise, "en").title).toBe("Find the missing name");
   });
 });
