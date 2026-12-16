@@ -1,0 +1,82 @@
+export { ProviderManager, PROVIDER_LIMITS, type ProviderManagerOptions } from "./service";
+export {
+  PROVIDERS,
+  PROVIDER_BY_ID,
+  PROVIDER_CATALOGUE_VERSION,
+  getProvider,
+  isConfigurable,
+} from "./registry";
+export {
+  createCredentialCipher,
+  credentialAad,
+  CredentialCipher,
+  maskSecret,
+  secretEquals,
+  type CipherFactory,
+  type CredentialKeySource,
+  type EncryptedSecret,
+} from "./crypto";
+export {
+  validateEndpoint,
+  endpointPolicyFromEnv,
+  ENDPOINT_FETCH_OPTIONS,
+  isLoopbackAddress,
+  isPrivateAddress,
+  type EndpointPolicy,
+  type ValidatedEndpoint,
+} from "./endpoint";
+export {
+  MAX_FALLBACKS,
+  validateFallbackChain,
+  isFallbackEligible,
+  describeFallbackReason,
+  type FallbackCandidate,
+  type FallbackReason,
+  type FallbackValidation,
+} from "./fallback";
+export {
+  MemoryConnectionStore,
+  MemoryCredentialVault,
+  MemoryModelConfigStore,
+  MemoryProviderRepository,
+  toConnectionView,
+  type ConnectionStore,
+  type CredentialVault,
+  type ModelConfigStore,
+} from "./store";
+export {
+  createMockProviderAdapter,
+  MockProviderChatGateway,
+  MOCK_PROVIDER_MODELS,
+} from "./mock-adapters";
+export type {
+  AddCredentialInput,
+  AuthorizedModel,
+  AuthorizedModelResolver,
+  AuthMethod,
+  ChatModelView,
+  ConnectionStatus,
+  CostClass,
+  CreateConnectionInput,
+  ImplementationStatus,
+  ManualModelInput,
+  ModelConfiguration,
+  ModelConfigurationInput,
+  ModelConfigurationView,
+  ModelDescriptor,
+  NormalizedModel,
+  ProviderAdapter,
+  ProviderCategory,
+  ProviderCatalogueResponse,
+  ProviderConnectionView,
+  ProviderCredentialSummary,
+  ProviderDefinition,
+  ProviderDiagnostics,
+  ProviderField,
+  ProviderFieldKey,
+  ProviderProtocol,
+  ProviderSummaryKey,
+  StoredCredential,
+  StoredProviderConnection,
+  UpdateConnectionInput,
+} from "./types";

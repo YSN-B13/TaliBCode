@@ -80,6 +80,9 @@ export async function POST(request: Request): Promise<Response> {
         try {
           for await (const event of turn.run(abort.signal)) {
             switch (event.type) {
+              case "meta":
+                write({ type: "data-meta", data: event.meta });
+                break;
               case "delta":
                 write({ type: "text-delta", id: textId, delta: event.text });
                 break;

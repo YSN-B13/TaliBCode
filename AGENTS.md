@@ -31,6 +31,9 @@ Before making changes, read the task and relevant repository instructions, then 
 | `docs/TECHNICAL_DESIGN.md` | Approved architecture and technical constraints |
 | `docs/DESIGN_SYSTEM.md` | Visual and interaction conventions |
 | `docs/specs/CONVERSATIONAL_PROTOTYPE.md` | Implemented behaviour and contracts of the simulated Phase 4 prototype |
+| `docs/specs/PROVIDER_MANAGEMENT.md` | Implemented behaviour and contracts of the Phase 5B provider manager (mock-verified only) |
+| `docs/research/PROVIDER_CATALOG.md` | Provider registry classifications, limitations and official source record |
+| `docs/decisions/ADR-015-PROVIDER_MANAGEMENT.md` | Proposed provider-management architecture (not approved) |
 | `docs/ROADMAP.md` | Approved sequencing and milestones |
 | `README.md` | Setup and repository-specific development commands |
 
@@ -165,7 +168,7 @@ For AI-related work, use representative cases for concepts, incomplete attempts,
 
 A task is done only when its agreed acceptance criteria are met or unmet items are explicitly reported, the diff is scoped, relevant validation results are recorded, and no known introduced regressions or secret exposures remain. A build success alone does not prove educational quality, accessibility conformance or production readiness.
 
-### 10.1 Verified commands (Phase 4)
+### 10.1 Verified commands (Phase 5B)
 
 Run from the repository root with Node >= 22.12.0 and npm >= 10. Use `npm ci`; do not substitute another lockfile or package manager.
 
@@ -177,10 +180,16 @@ Run from the repository root with Node >= 22.12.0 and npm >= 10. Use `npm ci`; d
 | `npm run test:watch` | Vitest watch mode |
 | `npm run build` | Production build and framework type check |
 | `npm run test:e2e` | Playwright against a production build on port 3100 |
-| `npm audit --audit-level=low` | Dependency audit; Phase 3–4 baseline is 0 vulnerabilities |
+| `npm audit --audit-level=low` | Dependency audit; Phase 3-5B baseline is 0 vulnerabilities |
 | `npm run dev` | Local development server |
 
-Browser tests need `npx playwright install chromium` once per machine. `test:e2e` builds the app itself because the known stale-hint defect was production-only. Never require live AI credentials in routine tests. The Phase 4 conversation is deterministic and simulated; `/simulate …` commands exist only in the prototype.
+Browser tests need `npx playwright install chromium` once per machine. `test:e2e` builds the app itself because the known stale-hint defect was production-only. Never require live AI credentials in routine tests. The conversation is deterministic and simulated; `/simulate …` commands exist only in the prototype. Phase 5B provider-manager browser tests use deterministic mock adapters and a test-only `TALIB_CREDENTIAL_KEY` injected by `playwright.config.ts` into the local production test server; never reuse that key elsewhere. Provider settings remain in memory and reset on restart; saving a connection never activates live inference.
+
+Provider-related environment variables (server-only; see `docs/specs/PROVIDER_MANAGEMENT.md`):
+
+- `TALIB_CREDENTIAL_KEY`: base64 of exactly 32 bytes; required for credential writes when `NODE_ENV=production` (otherwise writes fail closed with `ENCRYPTION_UNAVAILABLE`). Local development falls back to an ephemeral process key.
+- `TALIB_ALLOW_LOCAL_ENDPOINTS=yes`: permits loopback or plain-HTTP custom endpoints only when `NODE_ENV !== "production"`; private/metadata hosts, URL credentials, query/fragment and redirects are always rejected.
+- Live inference still requires every Phase 5A gate including `TALIB_REAL_INFERENCE=approved`, `TALIB_MAX_MONTHLY_SPEND_USD` and `TALIB_LEDGER=durable` (currently unsatisfiable); Phase 5B changes none of these gates.
 
 ### 10.2 Testing and defect lessons
 
@@ -195,6 +204,12 @@ Browser tests need `npx playwright install chromium` once per machine. `test:e2e
 - Cancelled or empty dispatched turns settle the reservation conservatively; only a provider failure with no output releases it. Test the distinction.
 - Test stream parsers with chunks that split a multi-byte character, unknown chunk types, missing `[DONE]`, and an abort mid-stream.
 - When a simulated failure is introduced for testability, scope it to the caller and keep the real denial path separate; do not consume shared quota to force an error.
+- Provider manager is mock-verified only: connection tests, discovery and provider-model chat replies must stay deterministic and offline, labelled mock/simulated, with diagnostics always `liveInference: "disabled"` and `verification: "mock"`. Never present mock results as live provider interoperability.
+- The browser sends only server-issued opaque model ids (`pm-…`) or static catalogue ids to `/api/chat` and `/api/provider/config`. Never accept an upstream model string or provider URL from chat/config requests; resolve owner-bound models server-side and never return full credential secrets (masked hint only).
+- Read-only provider catalogue/connection GET routes use `peekGuest` and must not mint a guest identity; only writes mint lazily on first write.
+- Fallback is opt-in, ordered, bounded (`MAX_FALLBACKS = 3`), cost-monotonic (free→free only; unknown cost excluded), never after emitted output or abort, and never on auth/rate-limit/validation/safety/spend/empty-completion failures. The reported answering model must match the model that actually replied.
+- Custom endpoints always go through `validateEndpoint`/SSRF checks; production refuses loopback/HTTP endpoints. Never forward credentials across redirects or weaken `ENDPOINT_FETCH_OPTIONS`.
+- A streaming-stop browser test must wait for server stream output before clicking Stop; Stop appearing is only client optimism and can abort before the server commits the turn.
 
 ## 11. Git and collaboration
 

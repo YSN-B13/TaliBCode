@@ -10,6 +10,8 @@ import { estimateTokens } from "@/lib/learning/version";
 import type { ExerciseContext } from "@/lib/learning/types";
 import { defaultSimulationPrompt, parsePrototypeCommand, scenarioForControl } from "./prototype-commands";
 import { resolveExerciseContext } from "./exercises";
+import { FallbackChatGateway } from "./fallback-gateway";
+import type { AuthorizedModel, AuthorizedModelResolver } from "@/lib/providers/types";
 import type {
   ChatModelGateway,
   Clock,
@@ -30,6 +32,36 @@ export interface SendMessageDependencies {
   rateLimiter: RateLimiter;
   gateway: ChatModelGateway;
   telemetry: Telemetry;
+  /**
+   * Optional owner-scoped resolver for provider-managed models. When it returns
+   * a model, the gateway and limits come from that model, not the default one.
+   * The browser only ever sends the server-issued opaque model id.
+   */
+  modelResolver?: AuthorizedModelResolver;
+}
+
+interface TurnModel {
+  id: string;
+  lane: "free" | "paid";
+  gateway: ChatModelGateway;
+  fallbacks: AuthorizedModel[];
+  mock: boolean;
+  providerLabel?: string;
+  maxOutputTokens?: number;
+  temperature?: number;
+}
+
+function fromAuthorized(model: AuthorizedModel): TurnModel {
+  return {
+    id: model.id,
+    lane: model.lane,
+    gateway: model.gateway,
+    fallbacks: model.fallbacks,
+    mock: model.mock,
+    providerLabel: model.label,
+    maxOutputTokens: model.maxOutputTokens,
+    temperature: model.temperature,
+  };
 }
 
 export type TurnEvent =
@@ -84,7 +116,7 @@ export async function beginTurn(input: {
   deps: SendMessageDependencies;
 }): Promise<BeginTurnResult> {
   const { guestHash, request, deps } = input;
-  const { clock, conversations, ledger, rateLimiter, gateway, telemetry } = deps;
+  const { clock, conversations, ledger, rateLimiter, telemetry } = deps;
   const now = clock.now();
 
   const rate = rateLimiter.take(guestScope(guestHash), LIMITS.guestRequestsPerWindow, LIMITS.rateWindowMs);
@@ -92,13 +124,37 @@ export async function beginTurn(input: {
     throw new AppError("RATE_LIMITED", { retryAfterSeconds: rate.retryAfterSeconds });
   }
 
-  const foundModel = findModel(request.modelId);
-  if (!foundModel) throw new AppError("MODEL_NOT_AVAILABLE");
-  if (!foundModel.enabled || !foundModel.available) {
-    // Paid access is not enabled: fail loudly, never substitute a free model.
-    throw new AppError("BUDGET_EXHAUSTED", { detail: "model disabled" });
+  const authorized = deps.modelResolver?.resolve(guestHash, request.modelId);
+  let model: TurnModel;
+  if (authorized) {
+    model = fromAuthorized(authorized);
+  } else {
+    const foundModel = findModel(request.modelId);
+    if (!foundModel) throw new AppError("MODEL_NOT_AVAILABLE");
+    if (!foundModel.enabled || !foundModel.available) {
+      // Paid access is not enabled: fail loudly, never substitute a free model.
+      throw new AppError("BUDGET_EXHAUSTED", { detail: "model disabled" });
+    }
+    const catalogueEntry: ModelCatalogueEntry = foundModel;
+    model = {
+      id: catalogueEntry.id,
+      lane: catalogueEntry.lane,
+      gateway: deps.gateway,
+      fallbacks: [],
+      mock: deps.gateway.mock === true,
+    };
   }
-  const model: ModelCatalogueEntry = foundModel;
+
+  const executionGateway: ChatModelGateway =
+    model.fallbacks.length > 0
+      ? new FallbackChatGateway([
+          { id: model.id, gateway: model.gateway },
+          ...model.fallbacks.map((fallback) => ({
+            id: fallback.id,
+            gateway: fallback.gateway,
+          })),
+        ])
+      : model.gateway;
 
   let exercise: ExerciseContext | undefined;
   if (request.exerciseId !== undefined) {
@@ -127,13 +183,17 @@ export async function beginTurn(input: {
   }
 
   const control = parsePrototypeCommand(request.message);
-  const simulated = gateway.kind === "simulated";
-  const metered = gateway.billing !== "none";
-  const scenario = simulated ? scenarioForControl(control) : "answer";
+  // Prototype simulation commands belong to the in-repo simulator only. A
+  // deterministic mock provider is labelled simulated in the UI, but must not
+  // accept simulator control commands or simulation context.
+  const simulator = model.gateway.kind === "simulated";
+  const simulated = simulator || model.mock;
+  const metered = executionGateway.billing !== "none";
+  const scenario = simulator ? scenarioForControl(control) : "answer";
   const effectiveMessage =
-    simulated && control ? control.message || defaultSimulationPrompt(request.language) : request.message;
+    simulator && control ? control.message || defaultSimulationPrompt(request.language) : request.message;
 
-  if (simulated && control?.kind === "free-lane-unavailable") {
+  if (simulator && control?.kind === "free-lane-unavailable") {
     // Prototype-only, guest-scoped simulation of a lane denial. It takes the
     // same pre-stream error path as a genuinely exhausted lane, and the client
     // proves that no paid model is substituted.
@@ -152,15 +212,15 @@ export async function beginTurn(input: {
     modelId: model.id,
     system: plan.system,
     messages: plan.messages,
-    maxOutputTokens: plan.maxOutputTokens,
-    temperature: plan.temperature,
+    maxOutputTokens: model.maxOutputTokens ?? plan.maxOutputTokens,
+    temperature: model.temperature ?? plan.temperature,
     providerIdempotencyKey: request.requestId,
     // Simulation context is only attached to the in-repo simulator. A missing
     // `kind` is treated as a real adapter, so this field can never reach one.
-    ...(simulated ? { simulation: { scenario, mode: request.mode, language: request.language } } : {}),
+    ...(simulator ? { simulation: { scenario, mode: request.mode, language: request.language } } : {}),
   };
 
-  const reservation = gateway.maxTokens(modelRequest);
+  const reservation = executionGateway.maxTokens(modelRequest);
   const globalScope = laneScope(model.lane);
   const guestTokenScope = guestScope(guestHash);
   const requestId = request.requestId;
@@ -208,6 +268,10 @@ export async function beginTurn(input: {
     lane: model.lane,
     policyVersion: plan.policyVersion,
     simulated,
+    ...(model.mock ? { mock: true } : {}),
+    ...(model.providerLabel
+      ? { answeredByModelId: model.id, providerLabel: model.providerLabel }
+      : {}),
   };
 
   async function* run(signal: AbortSignal): AsyncGenerator<TurnEvent> {
@@ -255,7 +319,7 @@ export async function beginTurn(input: {
         ledger.markDispatched(guestTokenScope, requestId);
       }
 
-      for await (const chunk of gateway.stream(modelRequest, signal)) {
+      for await (const chunk of executionGateway.stream(modelRequest, signal)) {
         if (chunk.type === "text") {
           text += chunk.text;
           yield { type: "delta", text: chunk.text };
@@ -287,6 +351,25 @@ export async function beginTurn(input: {
       if (checked.guardrail) {
         turn.guardrail = checked.guardrail;
         yield { type: "guardrail", code: checked.guardrail };
+      }
+      if (executionGateway instanceof FallbackChatGateway) {
+        const answeredBy = executionGateway.answeredModelId;
+        const answering = model.fallbacks.find((candidate) => candidate.id === answeredBy);
+        if (answering && answering.id !== model.id) {
+          // Disclose which model actually answered after a fallback, and
+          // re-label the reply honestly as mock/simulated if the fallback is.
+          const answeringMock = answering.mock || answering.gateway.mock === true;
+          yield {
+            type: "meta",
+            meta: {
+              ...meta,
+              answeredByModelId: answering.id,
+              providerLabel: answering.label,
+              mock: answeringMock,
+              simulated: answeringMock || simulator,
+            },
+          };
+        }
       }
       yield { type: "finish", finishReason: checked.incomplete ? "length" : "stop" };
     } catch (error) {

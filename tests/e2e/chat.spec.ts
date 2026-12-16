@@ -69,6 +69,9 @@ test.describe("conversational prototype", () => {
     await page.getByLabel("Your message or code").fill("/simulate slow");
     await page.getByRole("button", { name: "Send", exact: true }).click();
 
+    // Wait until the server has started streaming, not just until the client
+    // shows Stop: aborting before the request reaches the server commits no turn.
+    await expect(page.locator(".chat-message-assistant .chat-prose").last()).toBeVisible();
     await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
     await page.getByRole("button", { name: "Stop" }).click();
 

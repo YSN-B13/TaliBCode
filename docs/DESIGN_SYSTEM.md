@@ -2,11 +2,11 @@
 
 | Document information | Value |
 |---|---|
-| Version | 0.1 — Phase 4, documents the implemented interface |
+| Version | 0.2 - Phase 5B, documents the implemented interface |
 | Status | Observed implementation, proposed for review. It is not an approved brand guideline or an accessibility conformance claim. |
-| Date | 13 December 2026 |
-| Source of truth | `app/globals.css`, `app/layout.tsx`, `components/`, `app/chat/` |
-| Related documents | [Technical design](./TECHNICAL_DESIGN.md), [conversational prototype spec](./specs/CONVERSATIONAL_PROTOTYPE.md), [Phase 4 report](./reports/PHASE_04_CONVERSATIONAL_PROTOTYPE_REPORT.md) |
+| Date | 16 December 2026 |
+| Source of truth | `app/globals.css`, `app/layout.tsx`, `components/`, `app/chat/`, `app/provider/` |
+| Related documents | [Technical design](./TECHNICAL_DESIGN.md), [conversational prototype spec](./specs/CONVERSATIONAL_PROTOTYPE.md), [provider management spec](./specs/PROVIDER_MANAGEMENT.md), [Phase 4 report](./reports/PHASE_04_CONVERSATIONAL_PROTOTYPE_REPORT.md), [Phase 5B report](./reports/PHASE_05B_PROVIDER_MANAGEMENT_REPORT.md) |
 
 > **How to read this document.** It describes the visual and interaction conventions that exist in the repository today. Tokens are the CSS custom properties actually defined in `app/globals.css`; components are the classes and markup actually used. If the code and this document disagree, the code wins and this document should be corrected.
 
@@ -109,6 +109,26 @@ Sentence case is used for actions and headings; uppercase is reserved for machin
 - Disabled controls are native `disabled` and visibly dimmed; do not fake a disabled state with colour alone.
 - Send is disabled for an empty draft; while streaming it is replaced by Stop; Clear is disabled when there is nothing to clear.
 
+### 5.5 Provider manager
+
+Phase 5B extends the same dark-purple language to `/provider`; no new tokens or design system were introduced. The existing surface/line/muted/assistant/error literals are reused.
+
+| Element | Class | Rule |
+|---|---|---|
+| Page shell | `.provider-page`, `.provider-page-head`, `.provider-lead` | Bounded container with eyebrow, `h1`, lead and workspace/language actions; diagnostic panel first |
+| Diagnostics | `.provider-diagnostics` | Panel showing storage, encryption source, `Live inference: disabled` and `Verification: deterministic mock only`; honest text, not hidden |
+| Search and filters | `.provider-filters`, `.provider-filter-row` | Native labelled search input plus pill filter buttons with `aria-pressed`; wraps at narrow widths |
+| Provider cards | `.provider-grid`, `.provider-card` | Compact cards with name, status pill, category/mock/local/connection tags, limitations summary, official docs links and one Configure/Availability action; auto-fill grid collapses to one column at 480 px |
+| Status pills | `.provider-status`, `.provider-status-*` | Uppercase mono pills: green (available/mock-verified), violet (experimental/unverified), error palette (planned/unavailable/invalid/rate-limited/disconnected); each includes a text label |
+| Configuration modal | `.provider-dialog`, `.provider-dialog-head`, `.provider-dialog-section` | Native `<dialog>` opened with `showModal`; labelled heading, Close action, limitation badges, notices and stacked connection sections; scrolls internally and uses `width: min(780px, calc(100vw - 28px))` |
+| Connection cards | `.provider-connection`, `.provider-connection-head`, `.provider-subsection` | Existing connection label, status, rename/update, test/discover, credentials, models and two-step delete; runtime status shown alongside mock test result |
+| Credentials | `.provider-disclosure`, `.provider-list`, `.provider-list-row` | Discloses add-credential form; masked hint, label, active tag and Make active/Delete actions; full secret never rendered |
+| Models | `.provider-list-row`, `.provider-reference` | Upstream display name, cost/source/mock-verified tags and mono human reference; manual-entry form inside disclosure; no opaque id shown to the student |
+| Model configuration | `.provider-config`, `.provider-config-grid`, `.provider-fallback-box` | Default model select, opt-in fallback checkbox, ordered fallback rows with move/remove controls, bounded add select, temperature/max-output inputs, status/error and history-sharing note |
+| Chat provider integration | `optgroup`, `.chat-meta`, `.chat-badge` | Provider models appear in a labelled optgroup; message meta shows provider label, mock badge, lane/model and answering model; model change discloses possible history sharing |
+
+Provider controls reuse the existing button, input, focus-ring, `role="alert"` and `role="status"` conventions. Plain-HTTP or loopback endpoints rejected in production render an inline error without closing the dialog. The modal and page work at 390, 768 and 1440 px without page-level horizontal overflow.
+
 ## 6. States
 
 | State | Presentation |
@@ -152,6 +172,7 @@ Not claimed:
 | Tablet | Controls remain two columns where space allows; transcript fixed max height |
 | ≤ ~700 px | Desk becomes one column; control grid stacks; actions wrap |
 | 390 px | No page-level horizontal overflow; long code scrolls inside its block; title and panel remain readable |
+| Provider page | Filters stack below 760 px; cards become one column below 480 px; dialog padding reduces and stays within the viewport; verified at 390, 768 and 1440 px (EN and FR desktop) |
 
 ## 9. Localization
 
@@ -164,7 +185,8 @@ Not claimed:
 
 ## 10. Content and honesty rules
 
-- Say “simulated” wherever a reply could be mistaken for a real model answer.
+- Say "simulated" or "Mock provider" wherever a reply could be mistaken for a real model answer. In Phase 5B every provider-model reply, connection test and discovery result is mock-only; diagnostics state `Live inference: disabled` and `Verification: deterministic mock only`.
+- In `/provider`, show the full masked credential hint only (`••••` + last 4 characters), never a full secret. Show "Not configurable yet" for planned providers and never show an OAuth button that pretends to succeed. Disclose that model changes affect future turns only and earlier messages may be sent to the new provider.
 - Never say or imply that code was run, compiled, tested or that output was observed.
 - Never show a paid model as usable while it is disabled; explain availability instead of hiding it.
 - Never present a free-lane denial as a generic error or silently switch models.
@@ -175,7 +197,7 @@ Not claimed:
 
 **Do**
 
-- Reuse the tokens, `.wrap`/`.desk`, `.primary`, `.eyebrow` and the `.chat-*` components before adding new styles.
+- Reuse the tokens, `.wrap`/`.desk`, `.primary`, `.eyebrow`, the `.chat-*` components and the `.provider-*` patterns before adding new styles.
 - Keep one accent (violet) and one assistant colour (muted green).
 - Prefer native elements and visible labels over ARIA patches.
 - Test at 390 px and desktop, with keyboard only, in both languages.

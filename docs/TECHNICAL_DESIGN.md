@@ -2,13 +2,13 @@
 
 | Document information | Value |
 |---|---|
-| Version | 0.4 — Phase 5A provider adapter and fail-closed gates, proposed for founder review |
-| Status | Architecture proposal. No real provider, credential, spend or product requirement is approved by this document. Phase 3 installed development-only test tooling under ADR-011; Phase 4 implements a credential-free simulated prototype against this contract; Phase 5A adds a provider adapter that stays disabled unless every gate passes. |
-| Date | 14 December 2026 |
-| Baseline revision | `6b8659629e3446a4d50007822aa346008085060d` on `main`; Phase 2–4 documents and code are uncommitted working-tree changes. |
+| Version | 0.5 - Phase 5B provider manager, mock-verified only; proposed for founder review |
+| Status | Architecture proposal. No real provider, credential, spend or product requirement is approved by this document. Phase 3 installed development-only test tooling under ADR-011; Phase 4 implements a credential-free simulated prototype against this contract; Phase 5A adds a provider adapter that stays disabled unless every gate passes; Phase 5B adds a provider manager (catalogue, encrypted server-side credentials, model discovery/manual entry, default/fallbacks, `/provider` UI and `/chat` integration) verified only with deterministic mocks. |
+| Date | 16 December 2026 |
+| Baseline revision | `da1fab5` on `main`; Phase 2-5B documents and code are uncommitted working-tree changes. |
 | Parent documents | [Product Vision v0.2](./PRODUCT_VISION.md), [PRD v0.2](./PRD.md), [Phase 0 assessment](./reports/PHASE_00_REPOSITORY_ASSESSMENT.md), [Phase 1 research](./reports/PHASE_01_RESEARCH_REPORT.md) |
-| Related decisions | [Phase 2 architecture decisions](./decisions/PHASE_02_ARCHITECTURE_DECISIONS.md) |
-| Implementation phase | Real inference not authorized. Phase 3 delivered the engineering foundation, Phase 4 the simulated prototype, and Phase 5A an inactive provider adapter behind approval gates; this design remains for review. |
+| Related decisions | [Phase 2 architecture decisions](./decisions/PHASE_02_ARCHITECTURE_DECISIONS.md), [ADR-015 provider management](./decisions/ADR-015-PROVIDER_MANAGEMENT.md) |
+| Implementation phase | Real inference not authorized. Phase 3 delivered the engineering foundation, Phase 4 the simulated prototype, Phase 5A an inactive provider adapter behind approval gates, and Phase 5B the provider manager with deterministic mock verification and live inference still disabled; this design remains for review. |
 
 > **Scope rule.** This design covers only the founder-confirmed MVP: bilingual AI conversation and code review in Learning and Execution Modes. It does not add repository access, file editing, terminal execution, code execution, accounts, persistent transcripts, tools or autonomous agents. Decisions D-08–D-15 remain open. Every mode-policy detail below is a proposal pending D-10.
 
@@ -863,6 +863,18 @@ Phase 5A implements the provider side of this section without activating it:
 - **Not implemented.** Durable ledger and reconciliation, provider-native free-unit accounting (neurons/credits), persisted provider request ids, per-provider error codes (`PROVIDER_AUTH`, `PROVIDER_RATE_LIMITED`, `PROVIDER_TIMEOUT`), retry policy and a cost-reconciliation job. Every provider failure currently maps to `PROVIDER_UNAVAILABLE` with `Retry-After` preserved when present.
 - **Live behaviour.** No real request has been made. Live evaluation exists only as an opt-in script (`npm run eval:live`) that refuses to start without Phase 5B authorization and a spend cap.
 
+### 11.10 Phase 5B implementation status - provider manager (mock-verified only)
+
+Phase 5B adds provider management without enabling live inference. Full behaviour and contracts are in [PROVIDER_MANAGEMENT.md](./specs/PROVIDER_MANAGEMENT.md); the decision record is [ADR-015](./decisions/ADR-015-PROVIDER_MANAGEMENT.md); provider classifications and sources are in [PROVIDER_CATALOG.md](./research/PROVIDER_CATALOG.md).
+
+- **Domain and service.** `lib/providers/` contains the static 20-entry registry (status/category classification, official sources, `PROVIDER_CATALOGUE_VERSION = "2026-12-16.1"`), strict endpoint validation and SSRF checks (`endpoint.ts`), AES-256-GCM credential encryption with AAD binding (`crypto.ts`), owner-scoped in-memory stores (`store.ts`), deterministic mock adapters (`mock-adapters.ts`), fallback policy (`fallback.ts`) and the `ProviderManager` service (`service.ts`). The service is composed in `lib/infrastructure/runtime.ts`.
+- **Credentials.** Secrets are accepted only in write payloads, encrypted with a fresh 12-byte IV and AAD bound to owner, connection and credential, and returned only as a masked hint. The 32-byte key comes from `TALIB_CREDENTIAL_KEY` (base64); production credential writes fail closed with `ENCRYPTION_UNAVAILABLE` when unconfigured, while local development may use an ephemeral process key. Multiple labelled credentials per connection support active selection, replacement and deletion. Stores remain memory-only until D-14 approves durable storage and key management (ADR-014).
+- **Opaque model ids.** The server issues `pm-<16 hex>` ids bound to an owner's connection and resolves them to an internal `AuthorizedModel`. `/api/chat` and `/api/provider/config` accept only opaque or existing static ids; exact upstream ids (including multi-slash references) are accepted only in manual model-entry writes. Only `mock-verified` connections with `free`/`paid` cost classes are selectable for chat or fallback.
+- **Fallback.** `lib/application/fallback-gateway.ts` wraps `ChatModelGateway` and is used by `send-message.ts` through an optional resolver. Policy: opt-in, ordered, `MAX_FALLBACKS = 3`, no duplicates/primary overlap, cost-monotonic (free→free only; paid→paid/free; no unknown cost), no fallback after emitted output or abort, and no fallback on auth/rate-limit/validation/safety/spend/empty-completion failures. Per-attempt records are kept; an updated `data-meta` event reports the answering model with honest mock/simulated flags.
+- **API routes.** `/api/provider/catalogue` (GET, read-only `peekGuest`), `/api/provider/connections` (GET/POST), `/api/provider/connections/[id]` (PATCH/DELETE), `/api/provider/connections/[id]/actions` (POST) and `/api/provider/config` (PATCH). Writes enforce same-origin, JSON media type, 16 KiB body cap, lazy guest minting, strict schemas rejecting unknown keys, ownership checks returning 404, stable error codes without secrets, `Cache-Control: no-store` and a 60-writes/10-minute per-guest rate limit (`LIMITS.providerWritesPerWindow`).
+- **UI and chat.** `/provider` provides search and category filters, compact status cards, a native `<dialog>` configuration modal, credential/model management, manual model entry, model/fallback configuration and EN/FR localization. `/chat` loads `/api/provider/catalogue`, lists mock-verified provider models in an optgroup, selects the saved default, shows provider/mock/answered-by metadata and discloses that model changes apply to future turns and earlier history may be shared with the new provider.
+- **Honesty boundary.** Connection tests, discovery results and provider-model chat replies are deterministic in-repo mocks (`liveInference: "disabled"`, `verification: "mock"`). Saving a key never activates live inference; every Phase 5A gate remains unchanged. Native cloud and OAuth/subscription providers stay `planned` and non-configurable.
+
 ### 11.8 Free-capacity exhaustion
 
 - A server-side **global free budget** is authoritative, in addition to provider limits.
@@ -1535,8 +1547,9 @@ The full ADRs, with context, alternatives and consequences, are in [PHASE_02_ARC
 | ADR-012 | Cookie-based locale with no locale-prefixed routes | Proposed |
 | ADR-013 | No durable transcript logging; content-free telemetry | Proposed |
 | ADR-014 | Durable stores required for any hosted pilot; in-memory only for development | Proposed |
+| ADR-015 | Provider management: registry, encrypted credentials, opaque model ids, bounded cost-monotonic fallback, SSRF-safe endpoints | Proposed ([full text](./decisions/ADR-015-PROVIDER_MANAGEMENT.md)) |
 
-Previously approved product decisions (D-01–D-07) are not re-opened by these ADRs. Open founder decisions D-08–D-15 remain unresolved and are referenced rather than decided.
+Previously approved product decisions (D-01-D-07) are not re-opened by these ADRs. Open founder decisions D-08-D-15 remain unresolved and are referenced rather than decided.
 
 ---
 
@@ -1556,7 +1569,7 @@ References below use the PRD's actual requirement titles. Phase 3 corrects earli
 | FR-08 Persistent sessions/accounts | §12 (explicitly out), ADR-006 | Conditional; not designed beyond ephemeral guest conversations (D-14) |
 | FR-09 English/French | §14, §17.4, §18.4 | Catalogue, locale cookie, per-language evaluation (D-12) |
 | FR-10 Project-aware tools | Out of scope; trust boundary §15.5 | Excluded from MVP; no tools exposed |
-| FR-11 Multiple models | §11, §13, §18.5 | Catalogue, lane labels, no silent paid substitution; provider/funding D-11 |
+| FR-11 Multiple models | §11 (incl. §11.10), §13, §18.5, ADR-015 | Catalogue, lane labels, no silent paid substitution; Phase 5B provider manager with encrypted BYOK credentials, opaque model ids and bounded cost-monotonic fallback, mock-verified only; provider/funding D-11 |
 | FR-12 Open-source readiness | §7, §16, ADR index | Licenses recorded as evidence, not approved; no license selected (D-13) |
 | NFR accessibility (WCAG 2.2 AA target) | §14.6, §17.2 | Verify with audit; do not claim conformance |
 | NFR performance | §6.3, §17 | Timeouts and status; measure before SLA |
@@ -1567,10 +1580,10 @@ References below use the PRD's actual requirement titles. Phase 3 corrects earli
 | D-08 Pilot/consent/retention | §12.7, §17.4 | Not decided; design defaults to no research collection |
 | D-09 Success/budget/timeline | §13.10 | Limits are placeholders |
 | D-10 Mode policy | §8.3, §8.6 | Explicitly proposed, not fixed |
-| D-11 Providers/funding | §11.7, §11.8, §13.9 | Candidates only; provider hard limits unverified |
+| D-11 Providers/funding | §11.7, §11.8, §11.10, §13.9, ADR-015 | Provider registry and BYOK mock flow implemented; live providers, credential ownership/funding and hard limits still undecided and unverified |
 | D-12 Localization depth | §14.2 | Cookie + catalogue proposal; coverage pending |
 | D-13 License/assets | §7 | No selection |
-| D-14 Accounts/hosting/data | §12.8, ADR-006, ADR-014 | Deployment choice changes adapters |
+| D-14 Accounts/hosting/data | §11.10, §12.8, ADR-006, ADR-014, ADR-015 | Deployment choice changes adapters; provider connections/credentials are in-memory only and production credential writes require `TALIB_CREDENTIAL_KEY` until durable storage/key management is approved |
 | D-15 Future harness form | §21.3 | Extensibility only; no implementation |
 
 **PRD alignment corrections made in Phase 3:**

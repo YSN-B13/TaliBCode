@@ -18,8 +18,17 @@ export interface TurnMeta {
   language: Language;
   lane: "free" | "paid";
   policyVersion: string;
-  /** True only when the reply came from the deterministic in-repo simulator. */
+  /**
+   * True when the reply came from the deterministic in-repo simulator or a
+   * deterministic mock provider. Never true for a live model.
+   */
   simulated: boolean;
+  /** True only when no network request and no real model call could occur. */
+  mock?: boolean;
+  /** Model that actually produced the answer (may differ after a fallback). */
+  answeredByModelId?: string;
+  /** Human-readable label of the answering model, when not a catalogue model. */
+  providerLabel?: string;
 }
 
 export type TalibUIChunk =

@@ -1,12 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useConversation } from "@/lib/client/use-conversation";
+import { getProviderCatalogue } from "@/lib/client/provider-api";
 import { DEFAULT_MODEL_ID, MODEL_CATALOGUE, findModel } from "@/lib/config/models";
 import { formatMessage, getMessages, translateError } from "@/lib/i18n";
 import type { AssistanceMode, Language } from "@/lib/learning/types";
 import { CONTEXT_LIMITS, POLICY_VERSION } from "@/lib/learning/version";
+import type { ChatModelView } from "@/lib/providers/types";
 import MessageBody from "./MessageBody";
 
 export interface ConversationPanelProps {
@@ -34,6 +37,8 @@ export default function ConversationPanel({
   const idPrefix = useId();
   const [mode, setMode] = useState<AssistanceMode>(PROPOSED_DEFAULT_MODE);
   const [modelId, setModelId] = useState<string>(DEFAULT_MODEL_ID);
+  const [providerModels, setProviderModels] = useState<ChatModelView[]>([]);
+  const modelTouchedRef = useRef(false);
   const [draft, setDraft] = useState("");
   const [detailsOpen, setDetailsOpen] = useState(false);
   const transcriptRef = useRef<HTMLDivElement>(null);
@@ -46,14 +51,45 @@ export default function ConversationPanel({
   });
 
   useEffect(() => {
+    let cancelled = false;
+    getProviderCatalogue()
+      .then((catalogue) => {
+        if (cancelled) return;
+        setProviderModels(catalogue.chatModels);
+        if (!modelTouchedRef.current && catalogue.config.defaultModelId) {
+          const exists = catalogue.chatModels.some(
+            (model) => model.id === catalogue.config.defaultModelId,
+          );
+          if (exists) setModelId(catalogue.config.defaultModelId as string);
+        }
+      })
+      .catch(() => {
+        // The provider catalogue is optional for the chat workspace; the
+        // static simulator catalogue remains available if it cannot load.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
     const container = transcriptRef.current;
     if (container) container.scrollTop = container.scrollHeight;
   }, [messages]);
 
   const characterLimit = CONTEXT_LIMITS.maxMessageChars;
   const selectedModel = findModel(modelId);
-  const selectedLaneLabel =
-    selectedModel?.lane === "paid" ? t.chat.lanePaid : t.chat.laneFree;
+  const selectedProviderModel = providerModels.find((model) => model.id === modelId);
+  const selectedLaneLabel = selectedProviderModel
+    ? selectedProviderModel.costClass === "paid"
+      ? t.chat.lanePaid
+      : t.chat.laneFree
+    : selectedModel?.lane === "paid"
+      ? t.chat.lanePaid
+      : t.chat.laneFree;
+  const selectedModelLabel = selectedProviderModel
+    ? selectedProviderModel.label
+    : t.models[selectedModel?.labelKey ?? "freeFast"].label;
   const lastMeta = [...messages].reverse().find((message) => message.meta)?.meta;
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -127,7 +163,10 @@ export default function ConversationPanel({
             <select
               id={`${idPrefix}-model`}
               value={modelId}
-              onChange={(event) => setModelId(event.target.value)}
+              onChange={(event) => {
+                modelTouchedRef.current = true;
+                setModelId(event.target.value);
+              }}
             >
               {MODEL_CATALOGUE.map((model) => (
                 <option key={model.id} value={model.id} disabled={!model.available}>
@@ -135,12 +174,26 @@ export default function ConversationPanel({
                   {model.available ? "" : ` — ${t.chat.modelPaidUnavailable}`}
                 </option>
               ))}
+              {providerModels.length > 0 && (
+                <optgroup label={t.chat.providerModelGroup}>
+                  {providerModels.map((model) => (
+                    <option key={model.id} value={model.id}>
+                      {model.label} ·{" "}
+                      {model.costClass === "paid" ? t.chat.lanePaid : t.chat.laneFree}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </select>
+            <Link href="/provider">{t.chat.manageProviders}</Link>
           </label>
         </div>
       </div>
 
       <p className="chat-hint">{t.chat.modelFreeNote}</p>
+      {providerModels.length > 0 && (
+        <p className="chat-note">{t.chat.providerHistoryNote}</p>
+      )}
 
       <div
         className="chat-transcript"
@@ -155,9 +208,23 @@ export default function ConversationPanel({
           <ol className="chat-list">
             {messages.map((message) => {
               const model = message.meta ? findModel(message.meta.modelId) : undefined;
+              const answeredId = message.meta?.answeredByModelId ?? message.meta?.modelId;
+              const answeredProviderModel = providerModels.find(
+                (candidate) => candidate.id === answeredId,
+              );
               const laneLabel =
                 message.meta?.lane === "paid" ? t.chat.lanePaid : t.chat.laneFree;
               const replyIsSimulated = message.meta?.simulated ?? simulated;
+              const replyBadge =
+                message.meta?.mock === true
+                  ? t.chat.mockBadge
+                  : replyIsSimulated
+                    ? t.chat.simulatedBadge
+                    : t.chat.liveBadge;
+              const metaLabel =
+                message.meta?.providerLabel ??
+                answeredProviderModel?.label ??
+                (model ? t.models[model.labelKey].label : undefined);
               return (
                 <li key={message.id} className={`chat-message chat-message-${message.role}`}>
                   <p className="chat-speaker">
@@ -194,10 +261,9 @@ export default function ConversationPanel({
                       })}
                     </p>
                   )}
-                  {message.meta && model && (
+                  {message.meta && metaLabel && (
                     <p className="chat-meta">
-                      {replyIsSimulated ? t.chat.simulatedBadge : t.chat.liveBadge} · {laneLabel} ·{" "}
-                      {t.models[model.labelKey].label}
+                      {replyBadge} · {laneLabel} · {metaLabel}
                     </p>
                   )}
                 </li>
@@ -281,7 +347,13 @@ export default function ConversationPanel({
       <div className="chat-disclaimers">
         <p className="chat-note">{t.chat.noticeNoExecution}</p>
         <p className="chat-note">{t.chat.noticeEphemeral}</p>
-        <p className="chat-note">{simulated ? t.chat.simulatedNote : t.chat.liveNote}</p>
+        <p className="chat-note">
+          {selectedProviderModel
+            ? t.chat.mockNote
+            : simulated
+              ? t.chat.simulatedNote
+              : t.chat.liveNote}
+        </p>
       </div>
 
       <div className="chat-details">
@@ -299,7 +371,7 @@ export default function ConversationPanel({
             <p className="chat-hint">{t.chat.technicalDetailsHint}</p>
             <p className="chat-meta">
               {formatMessage(t.chat.policyVersion, { version: POLICY_VERSION })} ·{" "}
-              {t.chat.modelLabel}: {t.models[selectedModel?.labelKey ?? "freeFast"].label} ·{" "}
+              {t.chat.modelLabel}: {selectedModelLabel} ·{" "}
               {selectedLaneLabel} · {exerciseTitle}
             </p>
             {lastMeta && (

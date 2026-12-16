@@ -148,10 +148,13 @@ export interface ChatModelGateway {
    */
   readonly billing?: "none" | "metered";
   /**
-   * Whether this gateway is the deterministic in-repo simulator. Omitted values
-   * are treated as a real provider adapter: simulation context is not forwarded.
+   * Whether this gateway is the deterministic in-repo simulator, a real
+   * provider adapter, or a deterministic mock provider. Omitted values are
+   * treated as a real provider adapter: simulation context is not forwarded.
    */
-  readonly kind?: "simulated" | "provider";
+  readonly kind?: "simulated" | "provider" | "mock-provider";
+  /** True only when no network request and no real model call can occur. */
+  readonly mock?: boolean;
   stream(request: ModelRequest, signal: AbortSignal): AsyncIterable<ModelChunk>;
   /** Conservative maximum token count used for reservation. */
   maxTokens(request: ModelRequest): number;

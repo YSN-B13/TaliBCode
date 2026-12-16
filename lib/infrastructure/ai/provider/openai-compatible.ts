@@ -115,15 +115,23 @@ export class OpenAICompatibleProvider {
       void error;
       throw new AppError("PROVIDER_UNAVAILABLE", {
         detail: timeoutSignal?.aborted ? "provider timeout" : "provider network failure",
+        providerFailureKind: timeoutSignal?.aborted ? "timeout" : "network",
       });
     }
 
     if (!response.ok) {
+      const failureKind =
+        response.status === 401 || response.status === 403
+          ? "auth"
+          : response.status === 429
+            ? "rate-limit"
+            : "server";
       throw new AppError("PROVIDER_UNAVAILABLE", {
         ...(retryAfterSeconds(response) !== undefined
           ? { retryAfterSeconds: retryAfterSeconds(response) }
           : {}),
         detail: `provider status ${response.status}`,
+        providerFailureKind: failureKind,
       });
     }
 
@@ -131,7 +139,10 @@ export class OpenAICompatibleProvider {
     if (headerRequestId) yield { type: "request-id", id: headerRequestId };
 
     if (!response.body) {
-      throw new AppError("PROVIDER_UNAVAILABLE", { detail: "provider returned no body" });
+      throw new AppError("PROVIDER_UNAVAILABLE", {
+        detail: "provider returned no body",
+        providerFailureKind: "stream",
+      });
     }
 
     const reader = response.body.getReader();
@@ -162,7 +173,10 @@ export class OpenAICompatibleProvider {
       const record = parsed as Record<string, unknown>;
 
       if (record.error) {
-        throw new AppError("PROVIDER_UNAVAILABLE", { detail: "provider stream error" });
+        throw new AppError("PROVIDER_UNAVAILABLE", {
+          detail: "provider stream error",
+          providerFailureKind: "stream",
+        });
       }
 
       if (typeof record.id === "string" && record.id.length > 0) {
@@ -223,6 +237,7 @@ export class OpenAICompatibleProvider {
           void error;
           throw new AppError("PROVIDER_UNAVAILABLE", {
             detail: timeoutSignal?.aborted ? "provider timeout" : "provider stream read failed",
+            providerFailureKind: timeoutSignal?.aborted ? "timeout" : "stream",
           });
         }
         if (chunk.done) break;

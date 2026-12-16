@@ -376,3 +376,14 @@ The confirmed first-release scope must not be reopened implicitly by a technical
 |---|---|---|
 | 0.1 | 2026-12-10 | Initial proposed MVP, functional requirements, acceptance criteria, validation plan, and open decision register. |
 | 0.2 | 2026-12-10 | Incorporated seven founder decisions; reconciled MVP scope, modes, localization, model access, open-source readiness and decision register. |
+| 0.2 + Phase 5B proposals | 2026-12-16 | Added unapproved Phase 5B proposals for FR-11, D-11 and D-14 for founder review; approved requirements unchanged. |
+
+## 14. Proposed amendments for founder review (Phase 5B - **not approved**)
+
+> These proposals arose from the Phase 5B provider-manager implementation. They are recorded for founder decision and do **not** change FR-11, D-11 or D-14 above, and do not authorize live inference, durable credential storage or provider spending. See [PROVIDER_MANAGEMENT.md](specs/PROVIDER_MANAGEMENT.md), [PROVIDER_CATALOG.md](research/PROVIDER_CATALOG.md) and [ADR-015](decisions/ADR-015-PROVIDER_MANAGEMENT.md).
+
+**FR-11 acceptance criteria addition (proposed):** "Provider selection uses a server-side registry with explicit implementation status, credential requirements, limitations and verification dates. Browser-selected provider models use server-issued opaque identifiers; raw upstream model identifiers and provider secrets are never submitted by or returned to the browser. Fallback is opt-in, ordered, bounded, cost-monotonic and never retries authentication, rate-limit, validation, safety or spend failures; the answering model is disclosed. Custom endpoints require scheme/host/port validation, SSRF protections and no credential forwarding. Credentials are encrypted at rest with server-only key management and never appear in logs, URLs or API responses."
+
+**D-11 decision details requested (proposed):** credential ownership model (per-student BYOK vs server-funded pool); free/paid provider allowlist and model ids after re-checking official documentation; monthly/global/per-guest caps and cost disclosure; provider data-handling terms; whether local endpoints remain development-only. Until decided, live inference stays disabled and verification remains mock-only.
+
+**D-14 decision details requested (proposed):** whether provider connections and encrypted credentials persist across sessions/restarts; if so, the durable storage mechanism, encryption-key provisioning/rotation/backup and access control, retention and deletion policy. Phase 5B currently keeps connections/config in process memory only and refuses production credential writes without `TALIB_CREDENTIAL_KEY`.

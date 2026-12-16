@@ -1,5 +1,14 @@
 import { LIMITS } from "@/lib/config/limits";
-import type { ChatModelGateway, Clock, ConversationStore, GuestStore, RateLimiter, SpendLedger, Telemetry } from "@/lib/application/ports";
+import type {
+  ChatModelGateway,
+  Clock,
+  ConversationStore,
+  GuestStore,
+  RateLimiter,
+  SpendLedger,
+  Telemetry,
+} from "@/lib/application/ports";
+import type { AuthorizedModelResolver } from "@/lib/providers/types";
 import { createChatGateway, describeReadiness, type ProviderReadiness } from "./ai/provider";
 import {
   MemoryConversationStore,
@@ -9,6 +18,12 @@ import {
   systemClock,
 } from "./memory/stores";
 import { createTelemetry } from "./telemetry";
+import {
+  createCredentialCipher,
+  endpointPolicyFromEnv,
+  MemoryProviderRepository,
+  ProviderManager,
+} from "@/lib/providers";
 
 /**
  * Local composition root.
@@ -16,9 +31,9 @@ import { createTelemetry } from "./telemetry";
  * The model gateway is simulated by default. A real provider is only composed
  * when every gate in `lib/infrastructure/ai/provider/config.ts` passes; the
  * durable-accounting gate intentionally keeps metered inference disabled until
- * a durable ledger exists. Everything else here is in-memory and
- * single-process, which is acceptable only for local development and
- * deterministic tests (ADR-014).
+ * a durable ledger exists. Provider management (Phase 5B) is backed by
+ * process-memory stores and deterministic mock adapters: saving a connection
+ * or key never activates live inference.
  */
 export interface PrototypeRuntime {
   clock: Clock;
@@ -27,6 +42,8 @@ export interface PrototypeRuntime {
   ledger: SpendLedger;
   rateLimiter: RateLimiter;
   gateway: ChatModelGateway;
+  providers: ProviderManager;
+  modelResolver: AuthorizedModelResolver;
   telemetry: Telemetry;
   /** True when the deterministic in-repo simulator is active. */
   simulated: boolean;
@@ -36,6 +53,21 @@ export interface PrototypeRuntime {
 
 function createRuntime(): PrototypeRuntime {
   const composition = createChatGateway();
+  const providerRepository = new MemoryProviderRepository();
+  const cipherFactory = createCredentialCipher();
+  const providers = new ProviderManager({
+    clock: systemClock,
+    connections: providerRepository.connections,
+    credentials: providerRepository.credentials,
+    configs: providerRepository.configs,
+    cipherFactory,
+    endpointPolicy: endpointPolicyFromEnv(process.env),
+    requireConfiguredKey: process.env.NODE_ENV === "production",
+  });
+  const modelResolver: AuthorizedModelResolver = {
+    resolve: (ownerHash, modelId) => providers.resolveAuthorizedModel(ownerHash, modelId),
+    list: (ownerHash) => providers.listAvailableModels(ownerHash),
+  };
   return {
     clock: systemClock,
     guests: new MemoryGuestStore(),
@@ -46,6 +78,8 @@ function createRuntime(): PrototypeRuntime {
     }),
     rateLimiter: new MemoryRateLimiter(systemClock),
     gateway: composition.gateway,
+    providers,
+    modelResolver,
     telemetry: createTelemetry(),
     simulated: composition.simulated,
     providerReadiness: describeReadiness(composition.readiness),

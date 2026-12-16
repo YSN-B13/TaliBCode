@@ -17,6 +17,9 @@ export const LIMITS = {
   guestIdleMs: 30 * 24 * 60 * 60_000,
   /** Request body cap in bytes. */
   maxRequestBytes: 32_768,
+  /** Provider-management mutations, per guest, per rolling window. */
+  providerWritesPerWindow: 60,
+  providerWriteWindowMs: 10 * 60_000,
 } as const;
 
 export type Limits = typeof LIMITS;
