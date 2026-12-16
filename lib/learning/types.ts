@@ -57,7 +57,7 @@ export interface PromptPlan {
   temperature: number;
   guardrails: GuardrailFlags;
   /** Which decision the guardrail values come from. Never claims approval. */
-  modeDecisionStatus: "proposed-d10-default";
+  modeDecisionStatus: "proposed-default";
   context: {
     droppedMessages: number;
     truncatedMessage: boolean;

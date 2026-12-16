@@ -8,7 +8,19 @@ import { LOCALE_COOKIE, getMessages } from "@/lib/i18n";
 import type { Language } from "@/lib/learning/types";
 import ConversationPanel from "./ConversationPanel";
 
-export default function Notebook({ initialLanguage }: { initialLanguage: Language }) {
+export interface NotebookProps {
+  initialLanguage: Language;
+  /** True only when the deterministic in-repo simulator is serving replies. */
+  simulated: boolean;
+  /** Developer-only simulation controls are never rendered in production. */
+  showDeveloperTools: boolean;
+}
+
+export default function Notebook({
+  initialLanguage,
+  simulated,
+  showDeveloperTools,
+}: NotebookProps) {
   const id = useSearchParams().get("exercise");
   const exercise = getExercise(id);
   const [openHintId, setOpenHintId] = useState<string | null>(null);
@@ -66,6 +78,8 @@ export default function Notebook({ initialLanguage }: { initialLanguage: Languag
           exerciseId={exercise.id}
           exerciseTitle={copy.title}
           language={language}
+          simulated={simulated}
+          showDeveloperTools={showDeveloperTools}
           onLanguageChange={setLanguage}
         />
       </section>

@@ -49,7 +49,9 @@ export function checkCompletion({ text, finishReason }: CheckCompletionInput): C
     return { ok: false, code: "EMPTY_COMPLETION" };
   }
 
-  const incomplete = finishReason === "length";
+  // `safety` and `error` are never presented as a complete answer. A safety
+  // stop or a truncated provider stream must remain visibly incomplete.
+  const incomplete = finishReason !== "stop";
   if (hasExecutionClaim(trimmed)) {
     return { ok: true, text: trimmed, incomplete, guardrail: "EXECUTION_CLAIM" };
   }

@@ -1,10 +1,17 @@
 "use client";
 
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 
 type Block =
   | { kind: "text"; value: string }
   | { kind: "code"; language: string; value: string };
+
+export interface MessageBodyProps {
+  text: string;
+  copyLabel: string;
+  copiedLabel: string;
+  copyFailedLabel: string;
+}
 
 /**
  * Minimal, safe Markdown subset: fenced code blocks and inline code.
@@ -48,15 +55,66 @@ function renderInline(text: string) {
   });
 }
 
-export default function MessageBody({ text }: { text: string }) {
+function CopyCodeButton({
+  value,
+  copyLabel,
+  copiedLabel,
+  copyFailedLabel,
+}: {
+  value: string;
+  copyLabel: string;
+  copiedLabel: string;
+  copyFailedLabel: string;
+}) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+
+  const copy = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("clipboard unavailable");
+      await navigator.clipboard.writeText(value);
+      setState("copied");
+    } catch {
+      // Keep the failure visible rather than pretending the copy worked.
+      setState("failed");
+    }
+  };
+
+  const label = state === "copied" ? copiedLabel : state === "failed" ? copyFailedLabel : copyLabel;
+
+  return (
+    <div className="chat-code-actions">
+      <button type="button" className="chat-copy" onClick={() => void copy()}>
+        {label}
+      </button>
+      <span className="sr-only" role="status" aria-live="polite">
+        {state === "idle" ? "" : label}
+      </span>
+    </div>
+  );
+}
+
+export default function MessageBody({
+  text,
+  copyLabel,
+  copiedLabel,
+  copyFailedLabel,
+}: MessageBodyProps) {
   const blocks = parseMessageBlocks(text);
   return (
     <div className="chat-prose">
       {blocks.map((block, index) =>
         block.kind === "code" ? (
-          <pre key={index} className="chat-code" tabIndex={0}>
-            <code data-language={block.language || undefined}>{block.value}</code>
-          </pre>
+          <div key={index} className="chat-code-block">
+            <pre className="chat-code" tabIndex={0}>
+              <code data-language={block.language || undefined}>{block.value}</code>
+            </pre>
+            <CopyCodeButton
+              value={block.value}
+              copyLabel={copyLabel}
+              copiedLabel={copiedLabel}
+              copyFailedLabel={copyFailedLabel}
+            />
+          </div>
         ) : (
           <p key={index}>{renderInline(block.value)}</p>
         ),

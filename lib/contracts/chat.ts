@@ -18,8 +18,8 @@ export interface TurnMeta {
   language: Language;
   lane: "free" | "paid";
   policyVersion: string;
-  /** Always true in the prototype: no model was called. */
-  simulated: true;
+  /** True only when the reply came from the deterministic in-repo simulator. */
+  simulated: boolean;
 }
 
 export type TalibUIChunk =

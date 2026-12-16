@@ -1,4 +1,4 @@
-import type { Clock, GuestRecord, GuestStore, RateLimiter, RateLimitResult, SpendLedger } from "@/lib/application/ports";
+import type { Clock, GuestRecord, GuestStore, RateLimiter, RateLimitResult, ReservationState, SpendLedger } from "@/lib/application/ports";
 import type { Conversation, ConversationStore } from "@/lib/application/ports";
 
 export const systemClock: Clock = { now: () => Date.now() };
@@ -77,6 +77,7 @@ interface LedgerBucket {
  */
 export class MemorySpendLedger implements SpendLedger {
   private readonly buckets = new Map<string, LedgerBucket>();
+  private readonly holds = new Map<string, { amount: number; state: ReservationState }>();
 
   constructor(
     private readonly limits: { globalFree: number; guest: number } = {
@@ -96,6 +97,10 @@ export class MemorySpendLedger implements SpendLedger {
       this.buckets.set(scope, bucket);
     }
     return bucket;
+  }
+
+  private key(scope: string, requestId: string): string {
+    return `${scope}\u0000${requestId}`;
   }
 
   reserve(scope: string, amount: number): boolean {
@@ -125,6 +130,54 @@ export class MemorySpendLedger implements SpendLedger {
   exhaust(scope: string): void {
     const bucket = this.bucket(scope);
     bucket.spent = bucket.limit;
+  }
+
+  hold(scope: string, requestId: string, amount: number): boolean {
+    const key = this.key(scope, requestId);
+    if (this.holds.has(key)) return false;
+    if (!this.reserve(scope, amount)) return false;
+    this.holds.set(key, { amount, state: "reserved" });
+    return true;
+  }
+
+  markDispatched(scope: string, requestId: string): void {
+    const held = this.holds.get(this.key(scope, requestId));
+    if (held?.state === "reserved") held.state = "dispatched";
+  }
+
+  settleRequest(scope: string, requestId: string, spentAmount: number): void {
+    const key = this.key(scope, requestId);
+    const held = this.holds.get(key);
+    if (!held || held.state === "settled" || held.state === "released" || held.state === "unknown") {
+      return;
+    }
+    this.settle(scope, held.amount, spentAmount);
+    held.state = "settled";
+  }
+
+  markUnknown(scope: string, requestId: string): void {
+    const key = this.key(scope, requestId);
+    const held = this.holds.get(key);
+    if (!held || held.state === "settled" || held.state === "released") return;
+    if (held.state === "unknown") return;
+    // Move the hold into spend so no later caller can release it. Unknown
+    // billing is always kept counted.
+    const bucket = this.bucket(scope);
+    bucket.reserved = Math.max(0, bucket.reserved - held.amount);
+    bucket.spent = Math.min(bucket.limit, bucket.spent + held.amount);
+    held.state = "unknown";
+  }
+
+  releaseHold(scope: string, requestId: string): void {
+    const key = this.key(scope, requestId);
+    const held = this.holds.get(key);
+    if (!held || held.state !== "reserved") return;
+    this.release(scope, held.amount);
+    held.state = "released";
+  }
+
+  reservationState(scope: string, requestId: string): ReservationState | undefined {
+    return this.holds.get(this.key(scope, requestId))?.state;
   }
 }
 

@@ -2,13 +2,13 @@
 
 | Document information | Value |
 |---|---|
-| Version | 0.3 — Phase 4 simulated-prototype corrections, proposed for founder review |
-| Status | Architecture proposal. No real provider, credential, spend or product requirement is approved by this document. Phase 3 installed development-only test tooling under ADR-011; Phase 4 implements a credential-free simulated prototype against this contract. |
-| Date | 13 December 2026 |
+| Version | 0.4 — Phase 5A provider adapter and fail-closed gates, proposed for founder review |
+| Status | Architecture proposal. No real provider, credential, spend or product requirement is approved by this document. Phase 3 installed development-only test tooling under ADR-011; Phase 4 implements a credential-free simulated prototype against this contract; Phase 5A adds a provider adapter that stays disabled unless every gate passes. |
+| Date | 14 December 2026 |
 | Baseline revision | `6b8659629e3446a4d50007822aa346008085060d` on `main`; Phase 2–4 documents and code are uncommitted working-tree changes. |
 | Parent documents | [Product Vision v0.2](./PRODUCT_VISION.md), [PRD v0.2](./PRD.md), [Phase 0 assessment](./reports/PHASE_00_REPOSITORY_ASSESSMENT.md), [Phase 1 research](./reports/PHASE_01_RESEARCH_REPORT.md) |
 | Related decisions | [Phase 2 architecture decisions](./decisions/PHASE_02_ARCHITECTURE_DECISIONS.md) |
-| Implementation phase | AI implementation not authorized. Phase 3 delivered engineering foundation only; this design remains for review. |
+| Implementation phase | Real inference not authorized. Phase 3 delivered the engineering foundation, Phase 4 the simulated prototype, and Phase 5A an inactive provider adapter behind approval gates; this design remains for review. |
 
 > **Scope rule.** This design covers only the founder-confirmed MVP: bilingual AI conversation and code review in Learning and Execution Modes. It does not add repository access, file editing, terminal execution, code execution, accounts, persistent transcripts, tools or autonomous agents. Decisions D-08–D-15 remain open. Every mode-policy detail below is a proposal pending D-10.
 
@@ -770,7 +770,7 @@ Port rules:
 
 ### 11.2 One stream protocol, one serializer
 
-The application maps normalized `ModelChunk`s to the AI SDK UI message stream defined in §10.1. There is exactly one production serializer. The earlier NDJSON serializer is not implemented and must not be added alongside the UI stream. In Phase 4 that serializer is `lib/infrastructure/ai/ui-stream.ts`, because installing `ai` is not authorized; the SDK remains the proposed replacement, not a second protocol. The model provider layer is likewise a proposed adapter over the `ChatModelGateway` port, and Phase 4 uses a deterministic simulator instead.
+The application maps normalized `ModelChunk`s to the AI SDK UI message stream defined in §10.1. There is exactly one production serializer. The earlier NDJSON serializer is not implemented and must not be added alongside the UI stream. In Phase 4 that serializer is `lib/infrastructure/ai/ui-stream.ts`, because installing `ai` is not authorized; the SDK remains the proposed replacement, not a second protocol. Phase 5A adds an inactive provider adapter over the same port (§11.9); the simulator remains the active gateway.
 
 ### 11.3 Two lanes, no automatic crossing
 
@@ -850,6 +850,18 @@ The catalogue is server configuration, validated at boot. Unknown or disabled id
 | Local Ollama/LM Studio | Zero marginal cost, offline development | Not suitable for hosted student access without infrastructure | Development-only |
 
 The design does not select one. Whichever is chosen must support streaming, usage or a documented estimate, same-lane enforcement, idempotency where available, and a hard free/paid boundary.
+
+### 11.9 Phase 5A implementation status (real inference disabled)
+
+Phase 5A implements the provider side of this section without activating it:
+
+- **Files.** `lib/infrastructure/ai/provider/config.ts` (gates and allowlist), `openai-compatible.ts` (direct `fetch` SSE client), `provider-gateway.ts` (port adapter) and `index.ts` (composition). The simulator remains the default in `lib/infrastructure/runtime.ts`.
+- **No new dependency.** The adapter talks to any OpenAI-compatible `/chat/completions` endpoint over `fetch`; no `ai`, `@ai-sdk/*` or provider SDK is installed, so there is still one stream protocol and one serializer.
+- **Fail-closed gates.** A provider is composed only when all of these pass: `TALIB_REAL_INFERENCE=approved`, an allowlisted provider and fixed base URL, a server-only key of plausible length, an enabled free catalogue model, an allowlisted upstream model, a positive `TALIB_MAX_MONTHLY_SPEND_USD`, `TALIB_DATA_HANDLING_ACK=yes`, `TALIB_LEDGER=durable`, and no local provider in production. The in-memory ledger fails the durable gate, so metered inference is currently impossible by construction.
+- **Browser boundary.** The browser still submits only the public request shape. Provider URL, credential, system prompt and upstream model id are server-owned; the gateway rejects a mismatched public model id and any simulation context.
+- **Reservation lifecycle.** `SpendLedger` now exposes `hold`, `markDispatched`, `settleRequest`, `markUnknown` and `releaseHold`. A metered request is marked dispatched before the stream starts. Cancellation, an empty completion or a failure after dispatch leaves the hold in `unknown` rather than releasing it. Only the simulator, which is provably network-free, releases on failure.
+- **Not implemented.** Durable ledger and reconciliation, provider-native free-unit accounting (neurons/credits), persisted provider request ids, per-provider error codes (`PROVIDER_AUTH`, `PROVIDER_RATE_LIMITED`, `PROVIDER_TIMEOUT`), retry policy and a cost-reconciliation job. Every provider failure currently maps to `PROVIDER_UNAVAILABLE` with `Retry-After` preserved when present.
+- **Live behaviour.** No real request has been made. Live evaluation exists only as an opt-in script (`npm run eval:live`) that refuses to start without Phase 5B authorization and a spend cap.
 
 ### 11.8 Free-capacity exhaustion
 

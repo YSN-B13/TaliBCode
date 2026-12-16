@@ -50,7 +50,18 @@ export class AppError extends Error {
 }
 
 export function isAppError(value: unknown): value is AppError {
-  return value instanceof AppError;
+  if (value instanceof AppError) return true;
+
+  // Production bundlers may duplicate this module across chunks, which breaks
+  // `instanceof` for an error thrown from another chunk. Accept only an object
+  // that carries the exact AppError name and a known stable code.
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as { name?: unknown; code?: unknown };
+  return (
+    candidate.name === "AppError" &&
+    typeof candidate.code === "string" &&
+    Object.prototype.hasOwnProperty.call(ERROR_STATUS, candidate.code)
+  );
 }
 
 export function toAppError(value: unknown): AppError {

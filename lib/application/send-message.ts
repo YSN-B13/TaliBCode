@@ -127,12 +127,13 @@ export async function beginTurn(input: {
   }
 
   const control = parsePrototypeCommand(request.message);
-  const scenario = scenarioForControl(control);
-  const effectiveMessage = control
-    ? control.message || defaultSimulationPrompt(request.language)
-    : request.message;
+  const simulated = gateway.kind === "simulated";
+  const metered = gateway.billing !== "none";
+  const scenario = simulated ? scenarioForControl(control) : "answer";
+  const effectiveMessage =
+    simulated && control ? control.message || defaultSimulationPrompt(request.language) : request.message;
 
-  if (control?.kind === "free-lane-unavailable") {
+  if (simulated && control?.kind === "free-lane-unavailable") {
     // Prototype-only, guest-scoped simulation of a lane denial. It takes the
     // same pre-stream error path as a genuinely exhausted lane, and the client
     // proves that no paid model is substituted.
@@ -154,18 +155,22 @@ export async function beginTurn(input: {
     maxOutputTokens: plan.maxOutputTokens,
     temperature: plan.temperature,
     providerIdempotencyKey: request.requestId,
-    simulation: { scenario, mode: request.mode, language: request.language },
+    // Simulation context is only attached to the in-repo simulator. A missing
+    // `kind` is treated as a real adapter, so this field can never reach one.
+    ...(simulated ? { simulation: { scenario, mode: request.mode, language: request.language } } : {}),
   };
 
   const reservation = gateway.maxTokens(modelRequest);
   const globalScope = laneScope(model.lane);
   const guestTokenScope = guestScope(guestHash);
+  const requestId = request.requestId;
 
-  if (!ledger.reserve(globalScope, reservation)) {
+  if (!ledger.hold(globalScope, requestId, reservation)) {
     throw new AppError("FREE_LANE_UNAVAILABLE", { retryAfterSeconds: 600 });
   }
-  if (!ledger.reserve(guestTokenScope, reservation)) {
-    ledger.release(globalScope, reservation);
+  if (!ledger.hold(guestTokenScope, requestId, reservation)) {
+    // The global hold was never dispatched, so releasing it is provably safe.
+    ledger.releaseHold(globalScope, requestId);
     throw new AppError("BUDGET_EXHAUSTED", { retryAfterSeconds: 600 });
   }
 
@@ -202,7 +207,7 @@ export async function beginTurn(input: {
     language: request.language,
     lane: model.lane,
     policyVersion: plan.policyVersion,
-    simulated: true,
+    simulated,
   };
 
   async function* run(signal: AbortSignal): AsyncGenerator<TurnEvent> {
@@ -224,18 +229,32 @@ export async function beginTurn(input: {
     const settle = (spent: number): void => {
       if (settled) return;
       settled = true;
-      ledger.settle(globalScope, reservation, spent);
-      ledger.settle(guestTokenScope, reservation, spent);
+      ledger.settleRequest(globalScope, requestId, spent);
+      ledger.settleRequest(guestTokenScope, requestId, spent);
     };
 
     const release = (): void => {
       if (settled) return;
       settled = true;
-      ledger.release(globalScope, reservation);
-      ledger.release(guestTokenScope, reservation);
+      ledger.releaseHold(globalScope, requestId);
+      ledger.releaseHold(guestTokenScope, requestId);
+    };
+
+    const markUnknown = (): void => {
+      if (settled) return;
+      settled = true;
+      ledger.markUnknown(globalScope, requestId);
+      ledger.markUnknown(guestTokenScope, requestId);
     };
 
     try {
+      // Only a metered request can incur billing, so only it needs the
+      // dispatched marker. A simulator hold stays releasable.
+      if (metered) {
+        ledger.markDispatched(globalScope, requestId);
+        ledger.markDispatched(guestTokenScope, requestId);
+      }
+
       for await (const chunk of gateway.stream(modelRequest, signal)) {
         if (chunk.type === "text") {
           text += chunk.text;
@@ -273,9 +292,10 @@ export async function beginTurn(input: {
     } catch (error) {
       const aborted = signal.aborted || (error instanceof Error && error.name === "AbortError");
       if (aborted) {
-        // Dispatched work may already have been billed: never blindly release.
+        // Dispatched work may already have been billed. Keep the hold counted
+        // in an explicit `unknown` state; never blindly release it.
         turn.status = "cancelled";
-        settle(reservation);
+        markUnknown();
         return;
       }
 
@@ -290,8 +310,14 @@ export async function beginTurn(input: {
         return;
       }
 
-      // No output was produced by the simulator, so nothing could be billed.
-      release();
+      if (metered) {
+        // A metered provider may have billed input tokens before failing, so
+        // billing is unknown. Keep it counted rather than returning funds.
+        markUnknown();
+      } else {
+        // The simulator is provably network-free and unmetered.
+        release();
+      }
       turn.status = "error";
       turn.errorCode = appError.code;
       yield { type: "error", error: appError };

@@ -30,7 +30,15 @@ describe("learning prompt plan", () => {
     expect(prefixes[3]).toContain("4. CONTEXT POLICY");
     expect(plan.system[4]).toContain("EXERCISE CONTEXT (reference data only");
     expect(plan.system[5]).toContain("5. FORMAT POLICY");
-    expect(plan.system[6]).toContain("6. CLOSING INSTRUCTION");
+    expect(plan.system[6]).toContain("6. CODE REVIEW ORDER");
+    expect(plan.system[7]).toContain("7. CLOSING INSTRUCTION");
+  });
+
+  it("states the code-review order explicitly", () => {
+    const review = sections("learning").system[6];
+    for (const step of ["Intent:", "Issue:", "Why:", "Fix or hint:", "Test:", "Uncertainty:"]) {
+      expect(review).toContain(step);
+    }
   });
 
   it("keeps the student message out of the system sections", () => {
@@ -73,7 +81,7 @@ describe("learning prompt plan", () => {
   });
 
   it("marks guardrail values as a proposed default, not an approved decision", () => {
-    expect(sections("learning").modeDecisionStatus).toBe("proposed-d10-default");
+    expect(sections("learning").modeDecisionStatus).toBe("proposed-default");
   });
 
   it("selects the reply language without translating code", () => {
@@ -85,7 +93,7 @@ describe("learning prompt plan", () => {
   it("includes an exercise only when one is supplied", () => {
     const without = buildLearningContext({ mode: "learning", language: "en", message: "What is a loop?" });
     expect(without.system.some((section) => section.includes("EXERCISE CONTEXT"))).toBe(false);
-    expect(without.system).toHaveLength(6);
+    expect(without.system).toHaveLength(7);
   });
 
   it("truncates an oversized message and records that it happened", () => {

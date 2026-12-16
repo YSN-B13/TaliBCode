@@ -2,7 +2,7 @@
  * Version stamp for the learning policy. Bump whenever prompt content or
  * guardrail behaviour changes so a stored turn can be explained later.
  */
-export const POLICY_VERSION = "2026-12-13.1";
+export const POLICY_VERSION = "2026-12-14.1";
 
 /**
  * Bounded context limits. These are prototype values, not founder-approved

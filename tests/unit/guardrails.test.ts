@@ -63,6 +63,18 @@ describe("completion check", () => {
     });
   });
 
+  it.each(["safety", "error"] as const)(
+    "never presents a %s finish as complete",
+    (finishReason) => {
+      expect(checkCompletion({ text: "Partial", finishReason })).toEqual({
+        ok: true,
+        text: "Partial",
+        incomplete: true,
+        guardrail: "INCOMPLETE",
+      });
+    },
+  );
+
   it("flags a claim without rewriting the stored text", () => {
     const checked = checkCompletion({ text: "I ran the loop and it worked.", finishReason: "stop" });
     expect(checked).toEqual({

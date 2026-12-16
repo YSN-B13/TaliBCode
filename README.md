@@ -2,7 +2,7 @@
 
 TaliBCode is a learning-focused coding studio for university and engineering students, with particular attention to Moroccan students. The application is a guest exercise notebook with a bilingual conversational tutor panel: students pick a programming exercise, predict what a snippet does, reveal an authored hint, keep temporary scratchpad notes, and discuss the exercise in English or French.
 
-This repository is in an engineering-foundation phase. The conversation panel is a **local, simulated prototype**: it has no model provider, no credentials, no real inference, no accounts, no persistent storage and no code execution. Every reply is deterministic, labelled as simulated, and produced inside this repository. The product's real AI capability still requires founder decisions D-08–D-15 and the Phase 2 architecture ADRs.
+This repository is in an engineering-foundation phase. The conversation panel is a **local, simulated prototype**: it has no activated model provider, no credentials, no real inference, no accounts, no persistent storage and no code execution. Every reply is deterministic, labelled as simulated, and produced inside this repository. Phase 5A adds a provider adapter behind fail-closed approval gates, but it stays inactive. The product's real AI capability still requires founder decisions D-08–D-15 and the Phase 2 architecture ADRs.
 
 ## Prerequisites
 
@@ -59,7 +59,8 @@ This may require `sudo` for the OS packages.
 | `npm run build` | Create a production build and run framework type checking. |
 | `npm run start` | Serve the production build (run `npm run build` first). |
 | `npm run test:e2e` | Build, start the production server on port 3100 and run Playwright browser tests. |
-| `npm audit --audit-level=low` | Audit installed packages; the Phase 3 and Phase 4 baselines report 0 vulnerabilities. |
+| `npm run eval:live` | Opt-in live model evaluation. Refuses to run without explicit Phase 5B authorization and a spend cap; never part of CI. |
+| `npm audit --audit-level=low` | Audit installed packages; the Phase 3, 4 and 5A baselines report 0 vulnerabilities. |
 
 The browser tests deliberately run against a production build because the stale-hint regression only appeared in that mode. They never call a real model provider and need no AI credentials. The chat tests drive the deterministic simulator, including prototype-only `/simulate …` commands.
 
@@ -93,10 +94,11 @@ app/
 lib/
   learning/               Pure, versioned mode policy, prompt builder, guardrails
   application/            Validation, turn lifecycle, conversation queries, ports
-  infrastructure/         Simulated gateway, in-memory stores, telemetry, stream serializer
+  infrastructure/         Simulated gateway, inactive provider adapter, in-memory stores, telemetry, stream serializer
   server/                 Signed guest cookie, origin check
   client/                 Conversation hook and stream parser
   i18n/                   Typed EN/FR catalogues
+evals/                    28 synthetic cases, rubric, prompt snapshot and opt-in live runner
 components/
   exercises.ts            Static exercise catalogue and localized copy
   Header, Footer, VibeCodingComparison
@@ -116,7 +118,7 @@ The commands are the same on all platforms. On Windows, Playwright uses the down
 
 ## Known limitations
 
-- No real AI provider or inference. The conversation uses a deterministic simulator and a synthetic token ledger.
+- No activated AI provider or inference. The conversation uses a deterministic simulator and a synthetic token ledger. A provider adapter exists but requires explicit approval, credentials, data-handling acknowledgement and a durable ledger, which is not implemented.
 - No accounts, durable conversations, database or hosted deployment. Conversation, guest and allowance state live in one process and reset on restart; `TALIB_DEPLOYMENT=hosted` is refused.
 - No code execution, file/repository/terminal access or tools. Replies cannot run or test student code.
 - Notes remain local React state and disappear when the exercise changes or the page reloads.
@@ -140,6 +142,8 @@ The commands are the same on all platforms. On Windows, Playwright uses the down
 - [Phase 2 technical design report](docs/reports/PHASE_02_TECHNICAL_DESIGN_REPORT.md)
 - [Phase 3 engineering foundation report](docs/reports/PHASE_03_ENGINEERING_FOUNDATION_REPORT.md)
 - [Phase 4 conversational prototype report](docs/reports/PHASE_04_CONVERSATIONAL_PROTOTYPE_REPORT.md)
+- [Phase 5A AI integration report](docs/reports/PHASE_05_AI_INTEGRATION_REPORT.md)
+- [AI behaviour evaluations](evals/README.md)
 - [AI infrastructure spike](docs/research/AI_INFRASTRUCTURE_SPIKE.md)
 
 Repository-wide agent instructions live in [AGENTS.md](AGENTS.md).

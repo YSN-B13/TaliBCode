@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { LOCALE_COOKIE, parseLanguage } from "@/lib/i18n";
+import { getPrototypeRuntime } from "@/lib/infrastructure/runtime";
 import Notebook from "./Notebook";
 
 export default function ChatPage() {
@@ -14,5 +15,12 @@ export default function ChatPage() {
 async function ChatWorkspace() {
   const cookieStore = await cookies();
   const language = parseLanguage(cookieStore.get(LOCALE_COOKIE)?.value);
-  return <Notebook initialLanguage={language} />;
+  const runtime = getPrototypeRuntime();
+  return (
+    <Notebook
+      initialLanguage={language}
+      simulated={runtime.simulated}
+      showDeveloperTools={process.env.NODE_ENV !== "production"}
+    />
+  );
 }

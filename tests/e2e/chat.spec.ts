@@ -90,7 +90,7 @@ test.describe("conversational prototype", () => {
 
     const alert = page.locator(".chat-error");
     await expect(alert).toContainText("The request failed.");
-    await expect(alert).toContainText("The simulated model is temporarily unavailable. Nothing was charged.");
+    await expect(alert).toContainText("The model is temporarily unavailable. No reply was saved.");
     await expect(alert.getByRole("button", { name: "Try again" })).toBeVisible();
   });
 
@@ -132,6 +132,36 @@ test.describe("conversational prototype", () => {
 
     await expect(page.getByText(replyOpening)).toBeVisible();
     await expect(composer).toHaveValue("");
+  });
+
+  test("labels a simulated reply and copies its code block", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openWorkspace(page);
+    await ask(page, "Why does the loop stop early?");
+
+    const transcript = page.getByRole("region", { name: "Conversation transcript" });
+    await expect(transcript.getByText(/Simulated · Free lane/)).toBeVisible();
+    await expect(page.getByText(/Simulated response — no model was called/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Developer simulation controls" })).toHaveCount(0);
+
+    const copy = transcript.getByRole("button", { name: "Copy code" }).first();
+    await expect(copy).toBeVisible();
+    await copy.click();
+    await expect(transcript.getByRole("button", { name: "Copied" }).first()).toBeVisible();
+  });
+
+  test("keeps technical details collapsed until requested", async ({ page }) => {
+    await openWorkspace(page);
+    const toggle = page.getByRole("button", { name: "Technical details" });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    await toggle.click();
+
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByText("Policy version, model, lane and exercise identifiers.")).toBeVisible();
+    await expect(page.getByText(/Policy 2026-12-14\.1/)).toBeVisible();
+    // The hint disclosure must remain the only native <details> on the page.
+    await expect(page.locator("details")).toHaveCount(1);
   });
 
   test("keeps a populated transcript inside a mobile viewport", async ({ page }) => {

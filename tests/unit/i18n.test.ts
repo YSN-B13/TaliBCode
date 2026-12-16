@@ -47,6 +47,14 @@ describe("message catalogues", () => {
     expect(getMessages("fr").chat.send).toBe("Envoyer");
     expect(getMessages("en").chat.send).toBe("Send");
   });
+
+  it("does not expose internal decision identifiers in student-facing copy", () => {
+    for (const [language, catalogue] of Object.entries(catalogues)) {
+      for (const value of values(catalogue)) {
+        expect(value, language).not.toMatch(/\bD-\d{2}\b/);
+      }
+    }
+  });
 });
 
 describe("message formatting", () => {

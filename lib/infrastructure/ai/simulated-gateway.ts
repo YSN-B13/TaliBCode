@@ -63,6 +63,9 @@ function lastUserMessage(request: ModelRequest): string {
 }
 
 export class SimulatedChatGateway implements ChatModelGateway {
+  readonly kind = "simulated" as const;
+  readonly billing = "none" as const;
+
   maxTokens(request: ModelRequest): number {
     const input =
       request.system.reduce((total, section) => total + estimateTokens(section), 0) +

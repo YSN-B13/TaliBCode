@@ -8,18 +8,18 @@ import { getPrototypeRuntime } from "@/lib/infrastructure/runtime";
  * provider names, account ids, upstream model ids or prices.
  */
 export async function GET(): Promise<Response> {
-  getPrototypeRuntime();
+  const runtime = getPrototypeRuntime();
   const body = {
     modes: ASSISTANCE_MODES.map((id) => ({ id })),
     languages: LANGUAGES.map((id) => ({ id })),
     models: publicModelCatalogue(),
     defaultMode: "learning" as const,
     defaultModelId: DEFAULT_MODEL_ID,
-    modeDecisionStatus: "proposed-d10-default" as const,
+    modeDecisionStatus: "proposed-default" as const,
     policyVersion: POLICY_VERSION,
     /** Coarse signal, not a guarantee. */
     freeLaneAvailable: true,
-    simulated: true as const,
+    simulated: runtime.simulated,
   };
 
   return new Response(JSON.stringify(body), {

@@ -13,6 +13,10 @@ export interface ConversationPanelProps {
   exerciseId: string;
   exerciseTitle: string;
   language: Language;
+  /** True only when the deterministic in-repo simulator is serving replies. */
+  simulated: boolean;
+  /** Developer-only simulation controls are never rendered in production. */
+  showDeveloperTools: boolean;
   onLanguageChange: (language: Language) => void;
 }
 
@@ -22,6 +26,8 @@ export default function ConversationPanel({
   exerciseId,
   exerciseTitle,
   language,
+  simulated,
+  showDeveloperTools,
   onLanguageChange,
 }: ConversationPanelProps) {
   const t = getMessages(language);
@@ -29,6 +35,7 @@ export default function ConversationPanel({
   const [mode, setMode] = useState<AssistanceMode>(PROPOSED_DEFAULT_MODE);
   const [modelId, setModelId] = useState<string>(DEFAULT_MODEL_ID);
   const [draft, setDraft] = useState("");
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const transcriptRef = useRef<HTMLDivElement>(null);
 
   const { messages, busy, error, notice, send, stop, retry, clear, dismissError } = useConversation({
@@ -44,6 +51,10 @@ export default function ConversationPanel({
   }, [messages]);
 
   const characterLimit = CONTEXT_LIMITS.maxMessageChars;
+  const selectedModel = findModel(modelId);
+  const selectedLaneLabel =
+    selectedModel?.lane === "paid" ? t.chat.lanePaid : t.chat.laneFree;
+  const lastMeta = [...messages].reverse().find((message) => message.meta)?.meta;
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -55,15 +66,17 @@ export default function ConversationPanel({
 
   return (
     <section className="chat-panel" aria-labelledby={`${idPrefix}-title`}>
-      <div className="chat-heading">
+      <header className="chat-heading">
         <div>
           <p className="eyebrow">
-            <span className="chat-badge">{t.chat.simulatedBadge}</span>
+            <span className={`chat-badge${simulated ? "" : " chat-badge-live"}`}>
+              {simulated ? t.chat.simulatedBadge : t.chat.liveBadge}
+            </span>
           </p>
           <h2 id={`${idPrefix}-title`}>{t.chat.panelTitle}</h2>
           <p className="chat-hint">{t.chat.panelIntro}</p>
         </div>
-      </div>
+      </header>
 
       <div className="chat-controls">
         <fieldset className="chat-fieldset">
@@ -93,7 +106,7 @@ export default function ConversationPanel({
           <p className="chat-hint">
             {mode === "learning" ? t.chat.modeLearningHint : t.chat.modeExecutionHint}
           </p>
-          <p className="chat-hint chat-hint-subtle">{t.chat.modeProposed}</p>
+          <p className="chat-hint chat-hint-subtle">{t.chat.modeSwitchHint}</p>
         </fieldset>
 
         <div className="chat-selects">
@@ -144,6 +157,7 @@ export default function ConversationPanel({
               const model = message.meta ? findModel(message.meta.modelId) : undefined;
               const laneLabel =
                 message.meta?.lane === "paid" ? t.chat.lanePaid : t.chat.laneFree;
+              const replyIsSimulated = message.meta?.simulated ?? simulated;
               return (
                 <li key={message.id} className={`chat-message chat-message-${message.role}`}>
                   <p className="chat-speaker">
@@ -152,7 +166,12 @@ export default function ConversationPanel({
 
                   {message.role === "assistant" ? (
                     message.text.trim().length > 0 ? (
-                      <MessageBody text={message.text} />
+                      <MessageBody
+                        text={message.text}
+                        copyLabel={t.chat.copyCode}
+                        copiedLabel={t.chat.copied}
+                        copyFailedLabel={t.chat.copyFailed}
+                      />
                     ) : null
                   ) : (
                     <p className="chat-user-text">{message.text}</p>
@@ -177,7 +196,8 @@ export default function ConversationPanel({
                   )}
                   {message.meta && model && (
                     <p className="chat-meta">
-                      {t.chat.simulatedBadge} · {laneLabel} · {t.models[model.labelKey].label}
+                      {replyIsSimulated ? t.chat.simulatedBadge : t.chat.liveBadge} · {laneLabel} ·{" "}
+                      {t.models[model.labelKey].label}
                     </p>
                   )}
                 </li>
@@ -261,32 +281,55 @@ export default function ConversationPanel({
       <div className="chat-disclaimers">
         <p className="chat-note">{t.chat.noticeNoExecution}</p>
         <p className="chat-note">{t.chat.noticeEphemeral}</p>
-        <p className="chat-note">{t.chat.simulatedNote}</p>
-        <p className="chat-meta">
-          {formatMessage(t.chat.policyVersion, { version: POLICY_VERSION })} ·{" "}
-          {t.chat.modelLabel}: {t.models[findModel(modelId)?.labelKey ?? "freeFast"].label} ·{" "}
-          {exerciseTitle}
-        </p>
+        <p className="chat-note">{simulated ? t.chat.simulatedNote : t.chat.liveNote}</p>
       </div>
 
-      <section className="chat-sim" aria-labelledby={`${idPrefix}-sim-title`}>
-        <h3 id={`${idPrefix}-sim-title`}>{t.chat.controlsTitle}</h3>
-        <p className="chat-hint">{t.chat.controlsHint}</p>
-        <ul>
-          <li>
-            <code>{t.chat.controlFreeLaneCommand}</code> — {t.chat.controlFreeLaneDescription}
-          </li>
-          <li>
-            <code>{t.chat.controlProviderErrorCommand}</code> — {t.chat.controlProviderErrorDescription}
-          </li>
-          <li>
-            <code>{t.chat.controlSlowCommand}</code> — {t.chat.controlSlowDescription}
-          </li>
-          <li>
-            <code>{t.chat.controlEmptyCommand}</code> — {t.chat.controlEmptyDescription}
-          </li>
-        </ul>
-      </section>
+      <div className="chat-details">
+        <button
+          type="button"
+          className="chat-details-toggle"
+          aria-expanded={detailsOpen}
+          aria-controls={`${idPrefix}-details`}
+          onClick={() => setDetailsOpen((open) => !open)}
+        >
+          {t.chat.technicalDetails}
+        </button>
+        {detailsOpen && (
+          <div id={`${idPrefix}-details`} className="chat-details-body">
+            <p className="chat-hint">{t.chat.technicalDetailsHint}</p>
+            <p className="chat-meta">
+              {formatMessage(t.chat.policyVersion, { version: POLICY_VERSION })} ·{" "}
+              {t.chat.modelLabel}: {t.models[selectedModel?.labelKey ?? "freeFast"].label} ·{" "}
+              {selectedLaneLabel} · {exerciseTitle}
+            </p>
+            {lastMeta && (
+              <p className="chat-meta">{formatMessage(t.chat.requestId, { id: lastMeta.requestId })}</p>
+            )}
+          </div>
+        )}
+      </div>
+
+      {showDeveloperTools && (
+        <section className="chat-sim" aria-labelledby={`${idPrefix}-sim-title`}>
+          <h3 id={`${idPrefix}-sim-title`}>{t.chat.controlsTitle}</h3>
+          <p className="chat-hint">{t.chat.controlsHint}</p>
+          <ul>
+            <li>
+              <code>{t.chat.controlFreeLaneCommand}</code> — {t.chat.controlFreeLaneDescription}
+            </li>
+            <li>
+              <code>{t.chat.controlProviderErrorCommand}</code> —{" "}
+              {t.chat.controlProviderErrorDescription}
+            </li>
+            <li>
+              <code>{t.chat.controlSlowCommand}</code> — {t.chat.controlSlowDescription}
+            </li>
+            <li>
+              <code>{t.chat.controlEmptyCommand}</code> — {t.chat.controlEmptyDescription}
+            </li>
+          </ul>
+        </section>
+      )}
     </section>
   );
 }

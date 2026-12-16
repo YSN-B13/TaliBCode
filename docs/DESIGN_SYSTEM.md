@@ -84,7 +84,7 @@ Sentence case is used for actions and headings; uppercase is reserved for machin
 | Element | Class | Rule |
 |---|---|---|
 | Panel | `.chat-panel` | Section labelled by its own heading; top border and grid gap |
-| Simulated badge | `.chat-badge` | Pill, violet border/text, 10 px uppercase |
+| Status badge | `.chat-badge`, `.chat-badge-live` | Pill, violet border/text for simulated; distinct green treatment for a live provider; 10 px uppercase |
 | Mode control | `.chat-fieldset`, `.chat-radio-row` | Native radios in a fieldset with a legend; hint changes with mode |
 | Selects | `.chat-field`, `.chat-selects` | Native `<select>` with visible label; disabled options stay visible |
 | Transcript | `.chat-transcript` | `role="region"`, labelled, `tabIndex={0}` so keyboard users can scroll it |
@@ -93,12 +93,14 @@ Sentence case is used for actions and headings; uppercase is reserved for machin
 | Speaker | `.chat-speaker` | Mono uppercase label (“YOU”, “TALIBCODE”) |
 | Prose | `.chat-prose` | Short paragraphs, safe inline code, no raw HTML |
 | Code | `.chat-code` | Focusable `pre` with horizontal scroll and a language data attribute |
-| Meta | `.chat-meta` | “SIMULATED · FREE LANE · FREE - FAST SIMULATOR” |
+| Copy code | `.chat-copy` | Per-block button; reports copied/failed via an `aria-live` status; never claims success on failure |
+| Meta | `.chat-meta` | Per-turn simulated/live label, lane and model |
 | Note | `.chat-note` | Violet left rule for status; `.chat-note-error` uses the error palette |
 | Error | `.chat-error` | `role="alert"`, distinct dark red surface, Retry and Dismiss actions |
 | Composer | `.chat-composer` | Labelled textarea, visible keyboard hint, live character count, Send/Stop and Clear |
-| Disclaimers | `.chat-disclaimers` | No execution, ephemeral session, simulated response, policy/model/exercise line |
-| Simulation help | `.chat-sim` | Dashed disclosure-like block listing prototype-only commands |
+| Disclaimers | `.chat-disclaimers` | No execution, ephemeral session, simulated/live response, policy/model/exercise line |
+| Technical details | `.chat-details-toggle`, `.chat-details-body` | Button with `aria-expanded`/`aria-controls`; collapsed by default; never a nested `<details>` |
+| Simulation help | `.chat-sim` | Dev-only dashed block listing prototype-only commands inside technical details |
 
 ### 5.4 Buttons
 
@@ -113,7 +115,7 @@ Sentence case is used for actions and headings; uppercase is reserved for machin
 |---|---|
 | Empty | Muted empty-state sentence inside the transcript |
 | Streaming | Assistant text grows; Stop replaces Send; screen-reader status says “Generating…” |
-| Complete | Assistant message plus simulated/lane/model meta |
+| Complete | Assistant message plus per-turn simulated/live label, lane and model |
 | Incomplete | Note that the reply was truncated; stored as incomplete |
 | Cancelled | Note that the reply was stopped and nothing was committed |
 | Guardrail | Note rendered from i18n; text is unchanged |
@@ -128,7 +130,7 @@ Do not use colour alone to distinguish states: every state also has text. Alerts
 Implemented:
 
 - Semantic landmarks (`header`, `nav`, `main`, `aside`, `section`, `footer`) and a skip link.
-- One `<h1>` per page (the exercise title); the panel heading is `<h2>` and the simulation help is `<h3>`.
+- One `<h1>` per page (the exercise title); the panel heading is `<h2>` and the dev-only simulation help is `<h3>`. Technical details are a button with `aria-expanded`/`aria-controls`, not a heading-level disclosure.
 - Native form controls with associated labels; fieldsets with legends for the mode radios.
 - Visible focus ring; transcript and code blocks are keyboard-scrollable.
 - Streaming and errors are announced through `role="status"` and `role="alert"`.

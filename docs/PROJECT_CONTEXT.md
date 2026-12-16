@@ -1,8 +1,8 @@
 # TaliBCode project context
 
-**Baseline, 13 December 2026.** TaliBCode aims to help university and engineering students, particularly Moroccan students, explain, debug and improve their own code. The first release is scoped to AI conversation and code review in Learning and Execution Modes, in English and French, with free and paid model options. The current application is a guest exercise notebook plus a local, deterministic **simulated** conversational tutor; no real model is called.
+**Baseline, 14 December 2026.** TaliBCode aims to help university and engineering students, particularly Moroccan students, explain, debug and improve their own code. The first release is scoped to AI conversation and code review in Learning and Execution Modes, in English and French, with free and paid model options. The current application is a guest exercise notebook plus a local, deterministic **simulated** conversational tutor; no real model is called.
 
-The verified repository baseline for Phase 3 was commit `6b8659629e3446a4d50007822aa346008085060d` on `main`. Phase 2–4 changes are uncommitted working-tree changes on top of that commit. Phase 4 implemented the conversational prototype against the design, but Phase 2 decisions remain **Proposed**, AI SDK adoption is **not approved**, and founder decisions D-08–D-15 remain open.
+The verified repository baseline for Phase 3 was commit `6b8659629e3446a4d50007822aa346008085060d` on `main`. Phase 2–5A changes are uncommitted working-tree changes on top of that commit. Phase 4 implemented the conversational prototype against the design; Phase 5A adds provider integration code behind fail-closed approval gates, deterministic bilingual evaluations and workspace hardening, without calling a real model. Phase 2 decisions remain **Proposed**, AI SDK adoption is **not approved**, and founder decisions D-08–D-15 remain open.
 
 ## Start here
 
@@ -17,6 +17,8 @@ The verified repository baseline for Phase 3 was commit `6b8659629e3446a4d500078
 - [Phase 2 technical design report](reports/PHASE_02_TECHNICAL_DESIGN_REPORT.md)
 - [Phase 3 engineering foundation report](reports/PHASE_03_ENGINEERING_FOUNDATION_REPORT.md)
 - [Phase 4 conversational prototype report](reports/PHASE_04_CONVERSATIONAL_PROTOTYPE_REPORT.md)
+- [Phase 5A AI integration report](reports/PHASE_05_AI_INTEGRATION_REPORT.md)
+- [AI behaviour evaluations](../evals/README.md)
 - [AI infrastructure spike](research/AI_INFRASTRUCTURE_SPIKE.md)
 
 ## Verified stack
@@ -46,13 +48,14 @@ The current development machine ran Node 22.23.3 and npm 10.9.9. Vitest 5 requir
 | `app/api/chat/route.ts`, `app/api/chat/conversation/route.ts`, `app/api/capabilities/route.ts` | Streamed turn endpoint, committed-conversation read/clear, and public capability catalogue |
 | `lib/learning/` | Pure, versioned Learning/Execution policy, prompt builder, bounded history, guardrails |
 | `lib/application/` | Strict validation, turn lifecycle and budget settlement, conversation queries, ports, prototype commands |
-| `lib/infrastructure/` | Deterministic simulated gateway, in-memory stores and ledger, telemetry, the only UI-stream serializer, local runtime guard |
+| `lib/infrastructure/` | Deterministic simulated gateway, inactive provider adapter with fail-closed configuration gates, in-memory stores/ledger, telemetry, the only UI-stream serializer, local runtime guard |
 | `lib/server/` | HMAC-signed guest cookie and same-origin checks |
 | `lib/client/` | Conversation state hook and the only UI-stream parser |
 | `lib/i18n/` | Typed EN/FR catalogues with parity tests |
 | `app/(auth)/{login,signin}/page.tsx` | Guest entry notices. Signin re-exports login. No account flow. |
-| `tests/unit/` | Vitest tests for policy, guardrails, i18n parity, validation, stores, stream round-trip, guest cookie, simulator, turn orchestration, conversation queries and exercises |
+| `tests/unit/` | Vitest tests for policy, guardrails, i18n parity, validation, stores and the reservation lifecycle, provider adapter and config gates, stream round-trip, guest cookie, simulator, turn orchestration, conversation queries, eval fixtures and exercises |
 | `tests/e2e/` | Playwright regressions for landing, guest entry, exercise navigation, hints, notes, invalid ids, responsive widths, keyboard entry and the simulated conversation |
+| `evals/` | 28 synthetic EN/FR Learning/Execution cases, 0–4 rubric, generated prompt snapshot and an opt-in, budget-capped live runner |
 | `public/` | Atlas illustration and five tool-logo SVGs. The documented `Logo.svg` is absent. |
 | `vitest.config.mts`, `playwright.config.ts` | Test runner configuration. Playwright builds and serves the production app on port 3100. |
 | `.github/workflows/ci.yml` | Pull-request and `main` validation: install, lint, typecheck, unit tests, build, browser tests |

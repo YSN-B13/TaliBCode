@@ -1,6 +1,6 @@
 import { LIMITS } from "@/lib/config/limits";
 import type { ChatModelGateway, Clock, ConversationStore, GuestStore, RateLimiter, SpendLedger, Telemetry } from "@/lib/application/ports";
-import { SimulatedChatGateway } from "./ai/simulated-gateway";
+import { createChatGateway, describeReadiness, type ProviderReadiness } from "./ai/provider";
 import {
   MemoryConversationStore,
   MemoryGuestStore,
@@ -11,11 +11,14 @@ import {
 import { createTelemetry } from "./telemetry";
 
 /**
- * Local prototype composition root.
+ * Local composition root.
  *
- * Everything here is in-memory and single-process. That is acceptable only for
- * local development and deterministic tests (ADR-014): a hosted pilot requires
- * durable guest, conversation and ledger adapters before inference is enabled.
+ * The model gateway is simulated by default. A real provider is only composed
+ * when every gate in `lib/infrastructure/ai/provider/config.ts` passes; the
+ * durable-accounting gate intentionally keeps metered inference disabled until
+ * a durable ledger exists. Everything else here is in-memory and
+ * single-process, which is acceptable only for local development and
+ * deterministic tests (ADR-014).
  */
 export interface PrototypeRuntime {
   clock: Clock;
@@ -25,9 +28,14 @@ export interface PrototypeRuntime {
   rateLimiter: RateLimiter;
   gateway: ChatModelGateway;
   telemetry: Telemetry;
+  /** True when the deterministic in-repo simulator is active. */
+  simulated: boolean;
+  /** Secret-free provider readiness summary for diagnostics. */
+  providerReadiness: ReturnType<typeof describeReadiness>;
 }
 
 function createRuntime(): PrototypeRuntime {
+  const composition = createChatGateway();
   return {
     clock: systemClock,
     guests: new MemoryGuestStore(),
@@ -37,10 +45,14 @@ function createRuntime(): PrototypeRuntime {
       guest: LIMITS.guestTokenAllowance,
     }),
     rateLimiter: new MemoryRateLimiter(systemClock),
-    gateway: new SimulatedChatGateway(),
+    gateway: composition.gateway,
     telemetry: createTelemetry(),
+    simulated: composition.simulated,
+    providerReadiness: describeReadiness(composition.readiness),
   };
 }
+
+export type { ProviderReadiness };
 
 const store = globalThis as unknown as { __talibPrototypeRuntime?: PrototypeRuntime };
 

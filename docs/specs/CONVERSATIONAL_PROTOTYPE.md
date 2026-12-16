@@ -46,10 +46,10 @@ The root document stays static with `lang="en"`. `Notebook` synchronizes `docume
 4. **Guest identity.** `resolveGuest` verifies the HMAC-signed `talib_guest` cookie and mints one only on `POST`. The raw guest id never appears in a response body or header; the server keys state by SHA-256 hash. Read-only routes use `peekGuest` and never mint.
 5. **Rate limit.** 20 requests per guest per rolling 10-minute window, then `RATE_LIMITED` with `Retry-After`.
 6. **Model authorisation.** An unknown id is `MODEL_NOT_AVAILABLE`; a disabled/unavailable model is `BUDGET_EXHAUSTED` (402). A paid model is never substituted for a free one.
-7. **Prompt plan.** `buildLearningContext` produces a versioned, pure plan from mode, language, exercise data and bounded history. `policyVersion` is `2026-12-13.1`.
+7. **Prompt plan.** `buildLearningContext` produces a versioned, pure plan from mode, language, exercise data and bounded history. `policyVersion` is `2026-12-14.1`.
 8. **Reservation.** The estimated maximum token cost is reserved against the shared free-lane bucket and the guest bucket. A failed shared reservation is `FREE_LANE_UNAVAILABLE`; a failed guest reservation releases the shared one and is `BUDGET_EXHAUSTED`. Nothing is sent to the gateway.
 9. **Record and dispatch.** The user turn enters the store with `activeRequestId` set. The gateway streams chunks. A second concurrent turn for the same guest is `CONVERSATION_BUSY`; a replayed `requestId` is `REQUEST_CONFLICT`.
-10. **Settlement.** On success, reserved tokens are settled to actual synthetic usage (never more than the reservation basis). A provider failure with no output releases the reservation. Cancellation and an empty completion settle the reservation rather than releasing it, because dispatched work may already have been billed. History keeps only committed `complete`/`incomplete` assistant turns.
+10. **Settlement.** On success, reserved tokens are settled to actual synthetic usage (never more than the reservation basis). A provider failure with no output releases the reservation only when the gateway is provably unmetered (the simulator); a metered dispatch leaves billing `unknown`. Cancellation and an empty completion settle the reservation rather than releasing it, because dispatched work may already have been billed. History keeps only committed `complete`/`incomplete` assistant turns.
 11. **Commit.** The turn is saved with status `complete` or `incomplete`. A conversation cleared while streaming is not resurrected by the turn's `finally` block.
 
 ## 4. Wire contract
@@ -123,7 +123,7 @@ The claim scan is a heuristic safety net, not a guarantee; it is unit-tested in 
 
 ### 6.1 Prototype-only commands
 
-These are not product features and must be removed when a real adapter is adopted. They are shown in a disclosure section under the composer.
+These are not product features and must be removed when a real adapter is adopted. Since Phase 5A they are rendered only when `NODE_ENV !== "production"`; the server still accepts them so the production-build end-to-end suite can exercise failure paths. They appear inside a collapsed technical-details section under the composer.
 
 | Command | Effect |
 |---|---|
@@ -161,7 +161,7 @@ All stores are process memory. `assertLocalPrototype()` throws when `TALIB_DEPLO
 
 ## 9. Privacy, security and honesty
 
-- No external network calls, credentials or model providers exist in this prototype.
+- No real model request is made in this prototype. Phase 5A adds a provider adapter under `lib/infrastructure/ai/provider/`, but it stays inactive unless every approval, credential, accounting and data-handling gate passes, and the in-memory ledger fails the durable-accounting gate.
 - The guest cookie is HMAC-signed server-side. The local fallback secret is development-only; a hosted deployment must supply `TALIB_GUEST_SECRET`.
 - Telemetry contains request id, status, error code, lane, catalogue model id, policy version, duration and token counts. It never contains prompts, replies, code, cookies or IPs.
 - Assistant Markdown is a safe subset: fenced code blocks and inline code, rendered as React text. Raw HTML is shown literally; no `dangerouslySetInnerHTML`.
@@ -203,3 +203,38 @@ Exact commands, counts and any limitation are recorded in the [Phase 4 report](.
 Not implemented: real providers, provider credentials, billing, accounts, durable storage, databases, file/repository/terminal tools, code execution, IDE/CLI integrations, learning analytics or mastery scoring, additional languages, and any redesign of the landing page.
 
 Open founder decisions: D-08 pilot/consent/retention, D-09 success thresholds/budget, D-10 mode default and solution boundary, D-11 provider/funding/free-lane definition, D-12 localization depth, D-13 license/logo, D-14 hosting/accounts/data handling, D-15 future form. AI SDK adoption and every Phase 2 ADR remain **Proposed**.
+
+## 13. Phase 5A addendum (14 December 2026)
+
+Phase 5A keeps the prototype simulated but prepares and hardens it for a future provider decision. This section records only what changed; the Phase 4 sections above remain the behavioural baseline.
+
+### 13.1 Conversation workspace
+
+- The transcript is the primary surface; mode and model controls are compact and sit above it.
+- The header badge states whether the whole session is simulated or live. Each assistant turn also carries its own label, so a future mixed-mode session cannot mislabel a reply.
+- Markdown remains a safe subset, now with a per-code-block copy button that reports copied/failed through an `aria-live` status. Raw HTML is still rendered literally.
+- Developer-facing diagnostics (policy version, request id, provider readiness, simulator commands) are inside a collapsed, keyboard-operable "technical details" section; the simulation controls are additionally dev-only.
+- Student-facing copy no longer references internal decision identifiers such as D-10 or D-11.
+- The exercise hint remains the only native `<details>` element; technical details use a button with `aria-expanded`/`aria-controls`.
+
+### 13.2 Learning engine
+
+- `policyVersion` is `2026-12-14.1` and the mode decision is reported as `proposed-default`, not as an approved policy.
+- A dedicated code-review order is part of the system prompt: intent, issue, why, fix or hint, test, uncertainty. It explicitly forbids burying the main defect in style advice.
+- `safety` and `error` finish reasons are treated as incomplete output rather than a complete answer.
+- The engine stays provider-independent: it returns a prompt plan, and mode behaviour is not encoded in the adapter or UI.
+
+### 13.3 Evaluations
+
+`evals/` holds 28 original synthetic cases (14 English, 14 French; 14 Learning, 14 Execution), a 0–4 rubric, a generated prompt snapshot and an opt-in live runner. `tests/unit/evals.test.ts` enforces structural quality and snapshot drift in CI; `npm run eval:live` refuses to run without explicit authorization and a spend cap. No live model score has been produced.
+
+### 13.4 Defects fixed
+
+- A production-bundler module duplication made `instanceof AppError` fail across chunks, turning `PROVIDER_UNAVAILABLE` into `INTERNAL_ERROR`; the guard is now structural and regression-tested.
+- Reservation release no longer happens after a possible metered dispatch; unknown billing stays counted.
+- The simulator is the only gateway allowed to forward prototype simulation context, and the provider gateway rejects it.
+- The free lane still fails without a paid fallback, and a replayed request id is still rejected.
+
+### 13.5 Verification
+
+`npm run lint`, `npm run typecheck`, `npm run test`, `npm run build`, `npm run test:e2e` and `npm audit --audit-level=low` pass. Exact counts and limitations are recorded in the [Phase 5A report](../reports/PHASE_05_AI_INTEGRATION_REPORT.md). Passing tests do not establish real model teaching quality, accessibility conformance or production readiness.

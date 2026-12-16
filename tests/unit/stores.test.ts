@@ -61,6 +61,55 @@ describe("spend ledger", () => {
     expect(instance.reserve("guest:a", 1)).toBe(false);
     expect(instance.remaining("guest:a")).toBe(0);
   });
+
+  it("holds a request idempotently and tracks the reserved state", () => {
+    const instance = ledger();
+    expect(instance.hold("guest:a", "req_1", 20)).toBe(true);
+    expect(instance.hold("guest:a", "req_1", 20)).toBe(false);
+    expect(instance.reservationState("guest:a", "req_1")).toBe("reserved");
+    expect(instance.remaining("guest:a")).toBe(30);
+  });
+
+  it("never releases a hold after dispatch", () => {
+    const instance = ledger();
+    instance.hold("guest:a", "req_1", 20);
+    instance.markDispatched("guest:a", "req_1");
+    expect(instance.reservationState("guest:a", "req_1")).toBe("dispatched");
+    instance.releaseHold("guest:a", "req_1");
+    expect(instance.reservationState("guest:a", "req_1")).toBe("dispatched");
+    expect(instance.remaining("guest:a")).toBe(30);
+  });
+
+  it("settles a request with the actual spend", () => {
+    const instance = ledger();
+    instance.hold("guest:a", "req_1", 20);
+    instance.markDispatched("guest:a", "req_1");
+    instance.settleRequest("guest:a", "req_1", 7);
+    expect(instance.reservationState("guest:a", "req_1")).toBe("settled");
+    expect(instance.remaining("guest:a")).toBe(43);
+  });
+
+  it("keeps unknown billing counted and refuses a later release or settle", () => {
+    const instance = ledger();
+    instance.hold("guest:a", "req_1", 20);
+    instance.markDispatched("guest:a", "req_1");
+    instance.markUnknown("guest:a", "req_1");
+    expect(instance.reservationState("guest:a", "req_1")).toBe("unknown");
+    expect(instance.remaining("guest:a")).toBe(30);
+
+    instance.releaseHold("guest:a", "req_1");
+    instance.settleRequest("guest:a", "req_1", 1);
+    expect(instance.reservationState("guest:a", "req_1")).toBe("unknown");
+    expect(instance.remaining("guest:a")).toBe(30);
+  });
+
+  it("releases a hold that is still provably undispatched", () => {
+    const instance = ledger();
+    instance.hold("guest:a", "req_1", 20);
+    instance.releaseHold("guest:a", "req_1");
+    expect(instance.reservationState("guest:a", "req_1")).toBe("released");
+    expect(instance.remaining("guest:a")).toBe(50);
+  });
 });
 
 describe("rate limiter", () => {

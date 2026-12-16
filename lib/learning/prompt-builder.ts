@@ -1,4 +1,5 @@
 import {
+  buildCodeReviewSection,
   buildContextSection,
   buildExerciseSection,
   buildFormatSection,
@@ -38,7 +39,8 @@ export function buildLearningContext(input: BuildLearningContextInput): PromptPl
     system.push(buildExerciseSection(input.exercise, CONTEXT_LIMITS.maxExerciseStatementChars));
   }
   system.push(buildFormatSection());
-  system.push(`6. CLOSING INSTRUCTION\n${policy.closer}`);
+  system.push(buildCodeReviewSection());
+  system.push(`7. CLOSING INSTRUCTION\n${policy.closer}`);
 
   const { kept, droppedMessages } = boundHistory(input.history ?? []);
   const message = input.message.slice(0, CONTEXT_LIMITS.maxMessageChars);
@@ -57,7 +59,7 @@ export function buildLearningContext(input: BuildLearningContextInput): PromptPl
     maxOutputTokens: policy.maxOutputTokens,
     temperature: policy.temperature,
     guardrails: policy.guardrails,
-    modeDecisionStatus: "proposed-d10-default",
+    modeDecisionStatus: "proposed-default",
     context: {
       droppedMessages,
       truncatedMessage: input.message.length > CONTEXT_LIMITS.maxMessageChars,

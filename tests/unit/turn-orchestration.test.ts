@@ -21,12 +21,18 @@ import { NoopTelemetry } from "@/lib/infrastructure/telemetry";
 type Step = ModelChunk | { waitForAbort: true };
 
 class ScriptedGateway implements ChatModelGateway {
+  readonly kind: "simulated" | "provider";
+  readonly billing: "none" | "metered";
   readonly requests: ModelRequest[] = [];
 
   constructor(
     private readonly steps: Step[] = [],
     private readonly failure?: AppError,
-  ) {}
+    options: { kind?: "simulated" | "provider"; billing?: "none" | "metered" } = {},
+  ) {
+    this.kind = options.kind ?? "simulated";
+    this.billing = options.billing ?? "none";
+  }
 
   maxTokens(): number {
     return 1_000;
@@ -224,6 +230,65 @@ describe("turn orchestration", () => {
     expect(events.at(-1)).toMatchObject({ type: "error", error: { code: "PROVIDER_UNAVAILABLE" } });
     expect(conversations.getForGuest(GUEST)?.turns[0].status).toBe("error");
     expect(ledger.remaining(`guest:${GUEST}`)).toBe(LIMITS.guestTokenAllowance);
+  });
+
+  it("keeps a metered failure counted as unknown instead of releasing it", async () => {
+    const gateway = new ScriptedGateway([], new AppError("PROVIDER_UNAVAILABLE"), {
+      kind: "provider",
+      billing: "metered",
+    });
+    const { deps, ledger, conversations } = setup({ gateway });
+    const request = body();
+
+    const events = await run(await beginTurn({ guestHash: GUEST, request, deps }));
+
+    expect(events.at(-1)).toMatchObject({ type: "error", error: { code: "PROVIDER_UNAVAILABLE" } });
+    expect(conversations.getForGuest(GUEST)?.turns[0].status).toBe("error");
+    expect(ledger.remaining(`guest:${GUEST}`)).toBe(LIMITS.guestTokenAllowance - 1_000);
+    expect(ledger.reservationState(`guest:${GUEST}`, request.requestId)).toBe("unknown");
+  });
+
+  it("marks a metered cancellation as unknown and keeps the hold counted", async () => {
+    const gateway = new ScriptedGateway(
+      [{ type: "text", text: "Half" }, { waitForAbort: true }],
+      undefined,
+      { kind: "provider", billing: "metered" },
+    );
+    const { deps, ledger } = setup({ gateway });
+    const abort = new AbortController();
+    const request = body();
+
+    const result = await beginTurn({ guestHash: GUEST, request, deps });
+    const iterator = result.run(abort.signal);
+    await iterator.next();
+    await iterator.next();
+    abort.abort();
+    for (;;) {
+      const next = await iterator.next();
+      if (next.done) break;
+    }
+
+    expect(ledger.reservationState(`guest:${GUEST}`, request.requestId)).toBe("unknown");
+    expect(ledger.remaining(`guest:${GUEST}`)).toBe(LIMITS.guestTokenAllowance - 1_000);
+  });
+
+  it("does not forward prototype simulation context to a real adapter", async () => {
+    const gateway = new ScriptedGateway([{ type: "finish", reason: "stop" }], undefined, {
+      kind: "provider",
+      billing: "metered",
+    });
+    const { deps } = setup({ gateway });
+
+    await run(
+      await beginTurn({
+        guestHash: GUEST,
+        request: body({ message: "/simulate provider-error" }),
+        deps,
+      }),
+    );
+
+    expect(gateway.requests[0].simulation).toBeUndefined();
+    expect(gateway.requests[0].messages.at(-1)?.content).toBe("/simulate provider-error");
   });
 
   it("keeps a partial reply when the gateway fails mid-answer", async () => {
