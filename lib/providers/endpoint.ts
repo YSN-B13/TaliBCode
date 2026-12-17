@@ -202,3 +202,26 @@ export function endpointPolicyFromEnv(
   const allowLocal = env.NODE_ENV !== "production" && env.TALIB_ALLOW_LOCAL_ENDPOINTS === "yes";
   return { allowLocal, allowHttp: allowLocal };
 }
+
+/**
+ * Re-validates a stored endpoint immediately before a dispatch.
+ *
+ * `validateEndpoint` at save time cannot stop DNS rebinding: a hostname can
+ * resolve to a public address now and a private one later. A live adapter must
+ * call this function (with a DNS resolver in the policy) on every request and
+ * connect only to the validated destination, with `ENDPOINT_FETCH_OPTIONS`.
+ * This build never calls it from a network path because live custom endpoints
+ * remain disabled pending network-security review. It is tested so a future
+ * adapter has a small, hard-to-bypass entry point.
+ */
+export async function revalidateEndpointForDispatch(
+  raw: string,
+  policy: EndpointPolicy,
+): Promise<ValidatedEndpoint> {
+  if (!policy.resolver) {
+    throw new AppError("ENDPOINT_INVALID", {
+      detail: "connection-time DNS resolution is required before dispatch",
+    });
+  }
+  return validateEndpoint(raw, policy);
+}

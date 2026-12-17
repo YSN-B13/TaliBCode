@@ -290,6 +290,25 @@ export async function beginTurn(input: {
       return plan.context.estimatedInputTokens + estimateTokens(finalText);
     };
 
+    /**
+     * Settlement amount for a completed (or partially completed) turn.
+     *
+     * When an ordered fallback was used, earlier candidates may already have
+     * been billed even though they produced no output. Their real usage is not
+     * reported to us, so the only safe amount is the cumulative worst-case
+     * reservation. Without a failed attempt, the final usage (or a conservative
+     * token estimate) is accurate enough.
+     */
+    const settlementAmount = (finalText: string): number => {
+      if (
+        executionGateway instanceof FallbackChatGateway &&
+        executionGateway.failedAttemptCount > 0
+      ) {
+        return reservation;
+      }
+      return actualTokens(finalText);
+    };
+
     const settle = (spent: number): void => {
       if (settled) return;
       settled = true;
@@ -339,7 +358,7 @@ export async function beginTurn(input: {
         return;
       }
 
-      settle(actualTokens(checked.text));
+      settle(settlementAmount(checked.text));
       turn.assistantText = checked.text;
       turn.status = checked.incomplete ? "incomplete" : "complete";
       if (usage?.inputTokens !== null && usage?.inputTokens !== undefined) {
@@ -384,7 +403,7 @@ export async function beginTurn(input: {
 
       const appError = toAppError(error);
       if (text.trim().length > 0) {
-        settle(actualTokens(text));
+        settle(settlementAmount(text));
         turn.assistantText = text.trim();
         turn.status = "incomplete";
         turn.guardrail = "INCOMPLETE";

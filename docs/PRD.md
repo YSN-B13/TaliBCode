@@ -377,6 +377,7 @@ The confirmed first-release scope must not be reopened implicitly by a technical
 | 0.1 | 2026-12-10 | Initial proposed MVP, functional requirements, acceptance criteria, validation plan, and open decision register. |
 | 0.2 | 2026-12-10 | Incorporated seven founder decisions; reconciled MVP scope, modes, localization, model access, open-source readiness and decision register. |
 | 0.2 + Phase 5B proposals | 2026-12-16 | Added unapproved Phase 5B proposals for FR-11, D-11 and D-14 for founder review; approved requirements unchanged. |
+| 0.2 + Phase 5C.1 proposals | 2026-12-17 | Recorded readiness findings and proposed defaults for D-10, D-11, D-12, D-14, ADR-015 and ADR-016 in the founder decision document; approved requirements unchanged, no live activation authorized. |
 
 ## 14. Proposed amendments for founder review (Phase 5B - **not approved**)
 
@@ -387,3 +388,7 @@ The confirmed first-release scope must not be reopened implicitly by a technical
 **D-11 decision details requested (proposed):** credential ownership model (per-student BYOK vs server-funded pool); free/paid provider allowlist and model ids after re-checking official documentation; monthly/global/per-guest caps and cost disclosure; provider data-handling terms; whether local endpoints remain development-only. Until decided, live inference stays disabled and verification remains mock-only.
 
 **D-14 decision details requested (proposed):** whether provider connections and encrypted credentials persist across sessions/restarts; if so, the durable storage mechanism, encryption-key provisioning/rotation/backup and access control, retention and deletion policy. Phase 5B currently keeps connections/config in process memory only and refuses production credential writes without `TALIB_CREDENTIAL_KEY`.
+
+### Phase 5C.1 readiness proposals (not approved)
+
+Phase 5C.1 adds a consolidated founder decision package at [decisions/FOUNDER_DECISIONS_REQUIRED.md](decisions/FOUNDER_DECISIONS_REQUIRED.md), a storage recommendation at [decisions/ADR-016-DURABLE_STORAGE.md](decisions/ADR-016-DURABLE_STORAGE.md) and a first-live-provider recommendation at [research/FIRST_LIVE_PROVIDER_SELECTION.md](research/FIRST_LIVE_PROVIDER_SELECTION.md). Proposed defaults (none adopted): Learning Mode default with helpful hint-first boundary and per-session mode switching (D-10); Groq BYOK free-plan first live pilot with automatic fallback disabled and no server-funded spend (D-11); full EN/FR coverage with English runtime fallback (D-12); no accounts, short guest/conversation TTL and SQLite-first durable storage for a single-instance pilot (D-14/ADR-016); approval of ADR-015 as amended with connection lifecycle, cumulative worst-case fallback reservation, conservative fallback settlement, redirect/cache hardening and connection-time endpoint revalidation prerequisite. No requirement is changed and no live provider, spending, database adapter, OAuth flow or deployment is authorized by these proposals.

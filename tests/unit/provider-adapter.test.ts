@@ -321,6 +321,22 @@ describe("OpenAI-compatible stream parser", () => {
     });
   });
 
+  it("never follows redirects and never caches provider requests", async () => {
+    let seen: RequestInit | undefined;
+    const provider = new OpenAICompatibleProvider(config(), async (_input, init) => {
+      seen = init;
+      return streamResponseOf([
+        'data: {"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\n',
+        "data: [DONE]\n\n",
+      ]);
+    });
+
+    await collect(provider.stream(request));
+
+    expect(seen?.redirect).toBe("error");
+    expect(seen?.cache).toBe("no-store");
+  });
+
   it("maps an authentication failure without leaking the body", async () => {
     const provider = new OpenAICompatibleProvider(
       config(),

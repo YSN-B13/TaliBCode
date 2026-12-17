@@ -2,10 +2,10 @@
 
 | Document information | Value |
 |---|---|
-| Status | **Proposed** - Phase 5B deliverable for founder review. Not approved. |
-| Date | 16 December 2026 |
-| Phase | 5B - provider manager, deterministic mocks only; live inference remains disabled |
-| Companion documents | [Provider management specification](../specs/PROVIDER_MANAGEMENT.md), [Provider catalogue research](../research/PROVIDER_CATALOG.md), [Phase 5B report](../reports/PHASE_05B_PROVIDER_MANAGEMENT_REPORT.md), [Technical design](../TECHNICAL_DESIGN.md), [Phase 2 ADRs](./PHASE_02_ARCHITECTURE_DECISIONS.md) |
+| Status | **Proposed** - Phase 5B deliverable, updated in Phase 5C.1 for founder review. Not approved. |
+| Date | 16 December 2026; updated 17 December 2026 |
+| Phase | 5B/5C.1 - provider manager, deterministic mocks only; live inference remains disabled |
+| Companion documents | [Provider management specification](../specs/PROVIDER_MANAGEMENT.md), [Live provider readiness spec](../specs/LIVE_PROVIDER_READINESS.md), [Provider catalogue research](../research/PROVIDER_CATALOG.md), [Founder decisions](./FOUNDER_DECISIONS_REQUIRED.md), [ADR-016 durable storage](./ADR-016-DURABLE_STORAGE.md), [Phase 5B report](../reports/PHASE_05B_PROVIDER_MANAGEMENT_REPORT.md), [Phase 5C.1 report](../reports/PHASE_05C1_LIVE_PROVIDER_READINESS_REPORT.md), [Technical design](../TECHNICAL_DESIGN.md), [Phase 2 ADRs](./PHASE_02_ARCHITECTURE_DECISIONS.md) |
 | Related ADRs | ADR-002 (server-authoritative conversation), ADR-004 (provider-neutral gateway), ADR-008 (free/paid lane separation), ADR-009 (validation), ADR-013 (content-free telemetry), ADR-014 (durable stores only outside development) |
 
 **How to read.** This ADR records the architecture chosen for the Phase 5B provider manager. The implementation is compatibility evidence for review, not approval. It does not decide D-11 (providers, credentials, funding), D-14 (hosting, accounts, data handling) or any other reserved founder decision.
@@ -56,11 +56,11 @@ The server assigns each configured model an opaque id `pm-<16 hex>`. The browser
 
 ### 6. Application-layer fallback wrapper
 
-`FallbackChatGateway` wraps `ChatModelGateway` and is invoked by `send-message.ts` through an optional `modelResolver`. Policy (`lib/providers/fallback.ts`): opt-in, ordered, `MAX_FALLBACKS = 3`, no duplicates or primary-in-fallback, cost-monotonic (free may fall back only to free; paid to paid/free), no unknown cost, no fallback after any emitted text, no fallback on abort, no fallback on auth/rate-limit/validation/safety/spend/empty-completion failures. Provider failures retain public code `PROVIDER_UNAVAILABLE` with an internal `providerFailureKind`. Each attempt is recorded `{modelId, outcome, errorCode?, durationMs}`; the reservation covers the maximum estimated request. When a fallback answers, an updated `data-meta` event reports the actual answering model and honest mock/simulated flags.
+`FallbackChatGateway` wraps `ChatModelGateway` and is invoked by `send-message.ts` through an optional `modelResolver`. Policy (`lib/providers/fallback.ts`): opt-in, ordered, `MAX_FALLBACKS = 3`, no duplicates or primary-in-fallback, cost-monotonic (free may fall back only to free; paid to paid/free), no unknown cost, no fallback after any emitted text, no fallback on abort, no fallback on auth/rate-limit/validation/safety/spend/empty-completion failures. Provider failures retain public code `PROVIDER_UNAVAILABLE` with an internal `providerFailureKind`. Each attempt is recorded `{modelId, outcome, errorCode?, durationMs}`. **Updated in Phase 5C.1:** the reservation is the cumulative worst-case sum across all eligible candidates (not the single maximum); when any attempt failed, the turn settles the full cumulative reservation because failed attempts may have billed input with unknown usage. Successful turns without a failed attempt settle reported usage or a conservative estimate. When a fallback answers, an updated `data-meta` event reports the actual answering model and honest mock/simulated flags. Automatic fallback is recommended to remain disabled for the first live pilot.
 
 ### 7. Strict endpoint validation and SSRF defense
 
-`lib/providers/endpoint.ts` rejects non-HTTP(S) schemes, URL credentials, query/fragment and private/metadata hosts, requires public HTTPS on port 443 by default, and allows loopback or plain HTTP only in non-production with `TALIB_ALLOW_LOCAL_ENDPOINTS=yes` and an explicit non-privileged port. Injected DNS resolution checks every resolved address; `ENDPOINT_FETCH_OPTIONS` disables redirects and caching. No live request is made in 5B, and a future live adapter must re-validate before every attempt and never forward credentials across redirects.
+`lib/providers/endpoint.ts` rejects non-HTTP(S) schemes, URL credentials, query/fragment and private/metadata hosts, requires public HTTPS on port 443 by default, and allows loopback or plain HTTP only in non-production with `TALIB_ALLOW_LOCAL_ENDPOINTS=yes` and an explicit non-privileged port. Injected DNS resolution checks every resolved address; `ENDPOINT_FETCH_OPTIONS` disables redirects and caching, and the OpenAI-compatible adapter now explicitly sets `redirect: "error"` and `cache: "no-store"`. **Updated in Phase 5C.1:** `revalidateEndpointForDispatch` re-validates before dispatch and fails closed without a DNS resolver; it is unit-tested for DNS rebinding/private addresses but is **not wired to a live network path**. No live request is made, and live custom endpoints remain disabled pending network-security review and connection-time destination enforcement.
 
 ### 8. Provider API and UI
 
@@ -74,7 +74,7 @@ Add owner-scoped no-store JSON routes:
 
 Writes enforce same-origin, JSON media type, 16 KiB body cap, lazy guest minting, strict schema with unknown keys rejected, ownership checks returning 404, per-guest rate limit (60 writes / 10 min), and stable error codes without secrets. Responses use `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
 
-`/provider` is a server shell with a Suspense boundary reading the locale cookie and a client provider manager (search, category filters, cards, native `<dialog>` configuration modal, credential/model/config sections). `/chat` loads `/api/provider/catalogue`, offers mock-verified provider models in an optgroup, selects the saved default, displays provider/mock/answered-by metadata and a history-sharing disclosure on model change.
+`/provider` is a server shell with a Suspense boundary reading the locale cookie and a client provider manager (search, category filters, cards, native `<dialog>` configuration modal, credential/model/config sections). **Updated in Phase 5C.1:** it adds a connected-providers section with connection lifecycle labels (`configured`, `mock-verified`, reserved `live-verified`, `connection-error`, `disconnected`), a searchable model filter (keeping the selected default visible), and an accessible expandable diagnostics disclosure while keeping essential live-inference/mock warnings visible. `/chat` loads `/api/provider/catalogue`, offers mock-verified provider models in an optgroup, selects the saved default, displays provider/mock/answered-by metadata and a history-sharing disclosure on model change.
 
 ## Alternatives considered
 
@@ -107,6 +107,16 @@ Writes enforce same-origin, JSON media type, 16 KiB body cap, lazy guest minting
 - OAuth/subscription and native cloud providers are visible but not usable; this may disappoint students expecting ChatGPT/Copilot sign-in until official mechanisms are approved.
 - Fallback adds per-turn attempt bookkeeping and a richer meta event that the client must handle (implemented and tested).
 - Ephemeral development key means credentials in local dev are not readable after restart and cannot be migrated; intentional fail-closed behavior.
+
+## Phase 5C.1 addendum (still proposed, not approved)
+
+Phase 5C.1 did not change the architecture or activate live inference. It added readiness evidence and these amendments for approval with ADR-015:
+
+1. **Connection lifecycle** on views (`ConnectionLifecycle`) separate from catalogue status; `live-verified` is reserved and unreachable in this build.
+2. **Cumulative worst-case fallback reservation** (`sum` of candidate estimates) and conservative settlement of the full reservation when `failedAttemptCount > 0`; recommendation to disable automatic fallback for the first live pilot.
+3. **Redirect/cache hardening** (`redirect: "error"`, `cache: "no-store"`) and the `revalidateEndpointForDispatch` helper requiring DNS resolution; live custom endpoints remain disabled until the live network path is wired and reviewed.
+4. **UI disclosure** of storage/encryption/catalogue version inside `<details>` while keeping essential warnings visible; connected-provider section and model filter.
+5. **Durable storage prerequisite** is now detailed in [ADR-016](./ADR-016-DURABLE_STORAGE.md) (proposed): SQLite first for single-instance deployment, PostgreSQL if serverless/multi-instance, Redis not authoritative.
 
 ## Follow-up and founder decisions
 

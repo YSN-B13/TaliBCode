@@ -407,6 +407,39 @@ describe("provider connections and credentials", () => {
     expect(localConnection.fields.baseUrl).toBe("http://127.0.0.1:11434/v1");
   });
 
+  it("exposes an honest connection lifecycle and never claims live verification", async () => {
+    const { manager } = createTestManager();
+    const created = await manager.createConnection("o", {
+      providerId: "openai",
+      label: "OpenAI",
+      fields: {},
+      credential: { label: "k", secret: "sk-invalid-key-123456" },
+    });
+    expect(created.lifecycle).toBe("configured");
+
+    const invalid = await manager.testConnection("o", created.id);
+    expect(invalid.status).toBe("invalid");
+    expect(invalid.lifecycle).toBe("connection-error");
+
+    const ok = await manager.createConnection("o", {
+      providerId: "openai",
+      label: "OpenAI ok",
+      fields: {},
+      credential: { label: "k", secret: "sk-valid-key-123456" },
+    });
+    const verified = await manager.testConnection("o", ok.id);
+    expect(verified.status).toBe("mock-verified");
+    expect(verified.lifecycle).toBe("mock-verified");
+    expect(verified.models.every((model) => model.verified === false)).toBe(true);
+
+    const disconnected = manager.deleteCredential(
+      "o",
+      ok.id,
+      verified.activeCredentialId as string,
+    );
+    expect(disconnected.lifecycle).toBe("disconnected");
+  });
+
   it("deletes a connection together with its credentials and config references", async () => {
     const { manager, repository } = createTestManager();
     const connection = await connectMock(manager);

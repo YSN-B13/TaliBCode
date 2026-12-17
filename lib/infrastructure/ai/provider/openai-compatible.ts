@@ -108,6 +108,9 @@ export class OpenAICompatibleProvider {
         headers,
         body: JSON.stringify(body),
         signal,
+        // Never let a redirect replay the credential or move the request to a
+        // destination that bypassed endpoint validation.
+        redirect: "error",
         cache: "no-store",
       });
     } catch (error) {

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { Messages } from "@/lib/i18n";
-import { LOCALE_COOKIE, getMessages, translateError } from "@/lib/i18n";
+import { LOCALE_COOKIE, formatMessage, getMessages, translateError } from "@/lib/i18n";
 import type { Language } from "@/lib/learning/types";
 import { errorCodeOf, getProviderCatalogue } from "@/lib/client/provider-api";
 import type {
@@ -13,6 +13,7 @@ import type {
 import ProviderDialog, {
   PROVIDER_SUMMARY_KEYS as SUMMARY_KEYS,
   categoryLabel,
+  connectionLifecycleLabel,
   statusLabel,
 } from "./ProviderDialog";
 import ModelConfigSection from "./ModelConfigSection";
@@ -125,18 +126,7 @@ export default function ProviderManager({ initialLanguage }: { initialLanguage: 
       {catalogue && (
         <section className="provider-diagnostics" aria-label={t.provider.diagnosticsTitle}>
           <h2>{t.provider.diagnosticsTitle}</h2>
-          <ul>
-            <li>
-              {t.provider.diagnosticsStorage.replace("{value}", t.provider.valueMemory)}
-            </li>
-            <li>
-              {t.provider.diagnosticsEncryption.replace(
-                "{value}",
-                catalogue.diagnostics.credentialEncryption === "env"
-                  ? t.provider.valueEnv
-                  : t.provider.valueEphemeral,
-              )}
-            </li>
+          <ul className="provider-diagnostics-essential">
             <li>
               {t.provider.diagnosticsLive.replace("{value}", t.provider.valueDisabled)}
             </li>
@@ -145,6 +135,65 @@ export default function ProviderManager({ initialLanguage }: { initialLanguage: 
             </li>
           </ul>
           <p className="provider-note">{t.provider.mockNotice}</p>
+          <details className="provider-disclosure">
+            <summary>{t.provider.diagnosticsDetails}</summary>
+            <ul>
+              <li>
+                {t.provider.diagnosticsStorage.replace("{value}", t.provider.valueMemory)}
+              </li>
+              <li>
+                {t.provider.diagnosticsEncryption.replace(
+                  "{value}",
+                  catalogue.diagnostics.credentialEncryption === "env"
+                    ? t.provider.valueEnv
+                    : t.provider.valueEphemeral,
+                )}
+              </li>
+              <li>
+                {formatMessage(t.provider.diagnosticsCatalogue, {
+                  version: catalogue.catalogueVersion,
+                })}
+              </li>
+            </ul>
+          </details>
+        </section>
+      )}
+
+      {catalogue && (
+        <section className="provider-connected" aria-label={t.provider.connectedTitle}>
+          <h2>{t.provider.connectedTitle}</h2>
+          {catalogue.connections.length === 0 ? (
+            <p className="provider-note">{t.provider.connectedEmpty}</p>
+          ) : (
+            <ul className="provider-connected-list">
+              {catalogue.connections.map((connection) => (
+                <li key={connection.id} className="provider-connected-row">
+                  <div className="provider-connected-info">
+                    <strong>{connection.providerName}</strong>{" "}
+                    <span className="provider-muted">{connection.label}</span>
+                    <p className="provider-meta">
+                      <span
+                        className={`provider-status provider-status-${connection.lifecycle}`}
+                      >
+                        {connectionLifecycleLabel(t, connection.lifecycle)}
+                      </span>
+                      <span className="provider-tag">
+                        {formatMessage(t.provider.connectedModels, {
+                          count: String(connection.models.length),
+                        })}
+                      </span>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveProviderId(connection.providerId)}
+                  >
+                    {t.provider.connectedManage}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
 

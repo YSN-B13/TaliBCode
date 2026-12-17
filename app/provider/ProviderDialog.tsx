@@ -80,6 +80,24 @@ export function connectionStatusLabel(
   }
 }
 
+export function connectionLifecycleLabel(
+  t: Messages,
+  lifecycle: ProviderConnectionView["lifecycle"],
+): string {
+  switch (lifecycle) {
+    case "mock-verified":
+      return t.provider.lifecycleMockVerified;
+    case "live-verified":
+      return t.provider.lifecycleLiveVerified;
+    case "connection-error":
+      return t.provider.lifecycleConnectionError;
+    case "disconnected":
+      return t.provider.lifecycleDisconnected;
+    default:
+      return t.provider.lifecycleConfigured;
+  }
+}
+
 export function categoryLabel(t: Messages, category: ProviderDefinition["category"]): string {
   switch (category) {
     case "cloud":

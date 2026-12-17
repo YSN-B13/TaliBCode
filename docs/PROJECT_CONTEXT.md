@@ -1,8 +1,8 @@
 # TaliBCode project context
 
-**Baseline, 16 December 2026.** TaliBCode aims to help university and engineering students, particularly Moroccan students, explain, debug and improve their own code. The first release is scoped to AI conversation and code review in Learning and Execution Modes, in English and French, with free and paid model options. The current application is a guest exercise notebook plus a local, deterministic **simulated** conversational tutor; no real model is called.
+**Baseline, 17 December 2026.** TaliBCode aims to help university and engineering students, particularly Moroccan students, explain, debug and improve their own code. The first release is scoped to AI conversation and code review in Learning and Execution Modes, in English and French, with free and paid model options. The current application is a guest exercise notebook plus a local, deterministic **simulated** conversational tutor; no real model is called.
 
-The verified repository baseline is commit `da1fab5` on `main`. Phase 2-5B changes are uncommitted working-tree changes on top of that commit. Phase 4 implemented the conversational prototype against the design; Phase 5A adds provider integration code behind fail-closed approval gates, deterministic bilingual evaluations and workspace hardening, without calling a real model; Phase 5B adds the `/provider` provider manager (honest 20-entry catalogue, encrypted server-side credentials, model discovery/manual entry, default/fallback configuration, `/chat` integration) verified with deterministic mocks only, with live inference still disabled. Phase 2 decisions and ADR-015 remain **Proposed**, AI SDK adoption is **not approved**, and founder decisions D-08-D-15 remain open including D-11 (providers/credentials/funding) and D-14 (durable storage/hosting/data handling).
+The verified repository baseline is commit `8d4dbf0` on `main` (Phase 5B complete). Phase 5C.1 changes and documents are uncommitted working-tree changes on top of that commit. Phase 4 implemented the conversational prototype against the design; Phase 5A adds provider integration code behind fail-closed approval gates, deterministic bilingual evaluations and workspace hardening, without calling a real model; Phase 5B adds the `/provider` provider manager (honest 20-entry catalogue, encrypted server-side credentials, model discovery/manual entry, default/fallback configuration, `/chat` integration) verified with deterministic mocks only, with live inference still disabled; Phase 5C.1 is a readiness pass adding cumulative worst-case fallback reservation and conservative settlement, connection lifecycle labels, model search, expandable diagnostics, connection-time endpoint revalidation helper and redirect/cache hardening, plus founder-review documents. Phase 2 decisions, ADR-015 and ADR-016 remain **Proposed**, AI SDK adoption is **not approved**, and founder decisions D-08-D-15 remain open including D-11 (providers/credentials/funding) and D-14 (durable storage/hosting/data handling).
 
 ## Start here
 
@@ -19,6 +19,11 @@ The verified repository baseline is commit `da1fab5` on `main`. Phase 2-5B chang
 - [Phase 4 conversational prototype report](reports/PHASE_04_CONVERSATIONAL_PROTOTYPE_REPORT.md)
 - [Phase 5A AI integration report](reports/PHASE_05_AI_INTEGRATION_REPORT.md)
 - [Phase 5B provider management report](reports/PHASE_05B_PROVIDER_MANAGEMENT_REPORT.md)
+- [Phase 5C.1 live provider readiness report](reports/PHASE_05C1_LIVE_PROVIDER_READINESS_REPORT.md)
+- [Live provider readiness specification](specs/LIVE_PROVIDER_READINESS.md)
+- [Founder decisions required](decisions/FOUNDER_DECISIONS_REQUIRED.md)
+- [ADR-016 durable storage](decisions/ADR-016-DURABLE_STORAGE.md)
+- [First live-provider selection](research/FIRST_LIVE_PROVIDER_SELECTION.md)
 - [Provider management specification](specs/PROVIDER_MANAGEMENT.md)
 - [Provider catalogue research](research/PROVIDER_CATALOG.md)
 - [ADR-015 provider management](decisions/ADR-015-PROVIDER_MANAGEMENT.md)

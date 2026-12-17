@@ -111,12 +111,14 @@ Sentence case is used for actions and headings; uppercase is reserved for machin
 
 ### 5.5 Provider manager
 
-Phase 5B extends the same dark-purple language to `/provider`; no new tokens or design system were introduced. The existing surface/line/muted/assistant/error literals are reused.
+Phase 5B extends the same dark-purple language to `/provider`; Phase 5C.1 refines it (connected providers, model filter, expandable details) without new tokens or a redesign of unrelated pages. The existing surface/line/muted/assistant/error literals are reused.
 
 | Element | Class | Rule |
 |---|---|---|
 | Page shell | `.provider-page`, `.provider-page-head`, `.provider-lead` | Bounded container with eyebrow, `h1`, lead and workspace/language actions; diagnostic panel first |
-| Diagnostics | `.provider-diagnostics` | Panel showing storage, encryption source, `Live inference: disabled` and `Verification: deterministic mock only`; honest text, not hidden |
+| Diagnostics | `.provider-diagnostics`, `.provider-diagnostics-essential` | Essential warnings (`Live inference: disabled`, `Verification: deterministic mock only`, mock notice) always visible; storage, encryption source and catalogue version live in an accessible native `<details class="provider-disclosure">`; honest text is never hidden |
+| Connected providers | `.provider-connected`, `.provider-connected-list`, `.provider-connected-row` | Section listing saved connections with provider, label, lifecycle pill, model count and Manage action; empty state explains how to start; wraps at narrow widths |
+| Lifecycle pills | `.provider-status-configured`, `.provider-status-mock-verified`, `.provider-status-live-verified`, `.provider-status-connection-error`, `.provider-status-disconnected` | Text label alongside colour; `live-verified` style exists for a future authorized state but is unreachable in this build |
 | Search and filters | `.provider-filters`, `.provider-filter-row` | Native labelled search input plus pill filter buttons with `aria-pressed`; wraps at narrow widths |
 | Provider cards | `.provider-grid`, `.provider-card` | Compact cards with name, status pill, category/mock/local/connection tags, limitations summary, official docs links and one Configure/Availability action; auto-fill grid collapses to one column at 480 px |
 | Status pills | `.provider-status`, `.provider-status-*` | Uppercase mono pills: green (available/mock-verified), violet (experimental/unverified), error palette (planned/unavailable/invalid/rate-limited/disconnected); each includes a text label |
@@ -124,7 +126,7 @@ Phase 5B extends the same dark-purple language to `/provider`; no new tokens or 
 | Connection cards | `.provider-connection`, `.provider-connection-head`, `.provider-subsection` | Existing connection label, status, rename/update, test/discover, credentials, models and two-step delete; runtime status shown alongside mock test result |
 | Credentials | `.provider-disclosure`, `.provider-list`, `.provider-list-row` | Discloses add-credential form; masked hint, label, active tag and Make active/Delete actions; full secret never rendered |
 | Models | `.provider-list-row`, `.provider-reference` | Upstream display name, cost/source/mock-verified tags and mono human reference; manual-entry form inside disclosure; no opaque id shown to the student |
-| Model configuration | `.provider-config`, `.provider-config-grid`, `.provider-fallback-box` | Default model select, opt-in fallback checkbox, ordered fallback rows with move/remove controls, bounded add select, temperature/max-output inputs, status/error and history-sharing note |
+| Model configuration | `.provider-config`, `.provider-config-grid`, `.provider-fallback-box` | Searchable model filter (by provider/model; selected default remains visible; no-match hint; form `aria-busy` while saving), default model select, opt-in fallback checkbox, ordered fallback rows with move/remove controls, bounded add select, temperature/max-output inputs, status/error and history-sharing note |
 | Chat provider integration | `optgroup`, `.chat-meta`, `.chat-badge` | Provider models appear in a labelled optgroup; message meta shows provider label, mock badge, lane/model and answering model; model change discloses possible history sharing |
 
 Provider controls reuse the existing button, input, focus-ring, `role="alert"` and `role="status"` conventions. Plain-HTTP or loopback endpoints rejected in production render an inline error without closing the dialog. The modal and page work at 390, 768 and 1440 px without page-level horizontal overflow.
@@ -185,7 +187,7 @@ Not claimed:
 
 ## 10. Content and honesty rules
 
-- Say "simulated" or "Mock provider" wherever a reply could be mistaken for a real model answer. In Phase 5B every provider-model reply, connection test and discovery result is mock-only; diagnostics state `Live inference: disabled` and `Verification: deterministic mock only`.
+- Say "simulated" or "Mock provider" wherever a reply could be mistaken for a real model answer. In Phase 5B/5C.1 every provider-model reply, connection test and discovery result is mock-only; diagnostics state `Live inference: disabled` and `Verification: deterministic mock only`; these essential warnings are never moved into the expandable details disclosure.
 - In `/provider`, show the full masked credential hint only (`••••` + last 4 characters), never a full secret. Show "Not configurable yet" for planned providers and never show an OAuth button that pretends to succeed. Disclose that model changes affect future turns only and earlier messages may be sent to the new provider.
 - Never say or imply that code was run, compiled, tested or that output was observed.
 - Never show a paid model as usable while it is disabled; explain availability instead of hiding it.

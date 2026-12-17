@@ -2,11 +2,11 @@
 
 | Document information | Value |
 |---|---|
-| Version | 0.1 - Phase 5B research and registry record |
-| Date | 16 December 2026 |
-| Status | Classification of the implemented Phase 5B provider registry. Planning/research evidence only; it activates no provider, credential or spend. |
+| Version | 0.2 - Phase 5B registry record, reviewed in Phase 5C.1 |
+| Date | 16 December 2026; reviewed 17 December 2026 |
+| Status | Classification of the implemented Phase 5B provider registry. Planning/research evidence only; it activates no provider, credential or spend. Phase 5C.1 adds the connection-lifecycle distinction and first-live-provider review; the registry itself is unchanged. |
 | Registry source | `lib/providers/registry.ts` (`PROVIDER_CATALOGUE_VERSION = "2026-12-16.1"`) |
-| Related documents | [Provider management spec](../specs/PROVIDER_MANAGEMENT.md), [ADR-015](../decisions/ADR-015_PROVIDER_MANAGEMENT.md), [Phase 5A AI integration report](../reports/PHASE_05_AI_INTEGRATION_REPORT.md), [AI infrastructure spike](./AI_INFRASTRUCTURE_SPIKE.md) |
+| Related documents | [Provider management spec](../specs/PROVIDER_MANAGEMENT.md), [Live provider readiness spec](../specs/LIVE_PROVIDER_READINESS.md), [First live provider selection](./FIRST_LIVE_PROVIDER_SELECTION.md), [ADR-015](../decisions/ADR-015_PROVIDER_MANAGEMENT.md), [Phase 5A AI integration report](../reports/PHASE_05_AI_INTEGRATION_REPORT.md), [AI infrastructure spike](./AI_INFRASTRUCTURE_SPIKE.md) |
 
 > **Scope and method.** The table records how TaliBCode classifies each requested provider in this repository. `status` describes implementation state inside TaliBCode, not whether a live account, key or request has been exercised. Official documentation URLs are the sources stored in the registry; each entry carries `verificationDate: "2026-12-16"`. Provider APIs, model ids, prices and free tiers change frequently; every entry must be re-checked against the linked official documentation before any live activation (D-11). No provider was contacted and no credential was validated in Phase 5B.
 
@@ -97,3 +97,39 @@ What is **not** verified and must be re-checked before live activation:
 5. Production environment gate: `TALIB_ALLOW_LOCAL_ENDPOINTS` must remain ineffective in production; `TALIB_CREDENTIAL_KEY` must be configured server-side.
 
 No live provider request or credential validation was performed. Any claim of live availability, price or model quality would require separate founder authorization and evidence.
+
+---
+
+## 7. Phase 5C.1 classification review and distinction of states
+
+Reviewed on **17 December 2026**. The 20 entries and status counts remain unchanged (7 `available`, 9 `experimental`, 4 `planned`, 0 `unavailable`). Phase 5C.1 adds a separate per-connection lifecycle in the UI/API (`lib/providers/store.ts`): `configured`, `mock-verified`, `live-verified` (reserved, unreachable in this build), `connection-error` and `disconnected`. Do not confuse these with catalogue status.
+
+| Provider (id) | Catalogue-listed | Mock-compatible (configurable in build) | Can become configured / mock-verified | Can become connection-error | Can become live-verified | Planned / unavailable |
+|---|---|---|---|---|---|---|
+| `mock` | Yes | Yes (in-repo, mock-only) | Yes | Yes (mock test failure probe) | **Never** (mock-only by design) | Available |
+| `openai` | Yes | Yes | Yes | Yes | No (live disabled) | Available |
+| `anthropic` | Yes | Yes (manual model ids, compatibility layer) | Yes | Yes | No | Experimental |
+| `google-gemini` | Yes | Yes | Yes | Yes | No | Experimental |
+| `groq` | Yes | Yes (mock fixtures only; **not** live model evidence) | Yes | Yes | No | Available |
+| `mistral` | Yes | Yes | Yes | Yes | No | Available |
+| `openrouter` | Yes | Yes | Yes | Yes | No | Available |
+| `cloudflare-workers-ai` | Yes | Yes (manual ids; no mock discovery) | Yes | Yes | No | Experimental |
+| `together` | Yes | Yes | Yes | Yes | No | Available |
+| `deepseek` | Yes | Yes | Yes | Yes | No | Available |
+| `xai` | Yes | Yes | Yes | Yes | No | Experimental |
+| `cohere` | Yes | Yes (manual ids) | Yes | Yes | No | Experimental |
+| `github-models` | Yes | Yes (manual ids; no mock discovery) | Yes | Yes | No | Experimental |
+| `azure-openai` | Yes | No | No | No | No | Planned |
+| `aws-bedrock` | Yes | No | No | No | No | Planned |
+| `ollama` | Yes | Yes in development only (loopback) | Dev only | Dev only | No | Experimental |
+| `lm-studio` | Yes | Yes in development only (loopback) | Dev only | Dev only | No | Experimental |
+| `custom-openai-compatible` | Yes | Yes in development only; public HTTPS validated, live custom endpoints disabled | Dev only | Dev only | No | Experimental |
+| `chatgpt-oauth` | Yes | No (OAuth not implemented) | No | No | No | Planned |
+| `github-copilot` | Yes | No (OAuth not implemented) | No | No | No | Planned |
+
+Notes:
+
+- "Mock-compatible" means a deterministic in-repo adapter path exists for testing the provider's connection/discovery/chat flow. It does **not** mean live interoperability, and mock chat is available only for `mock-verified` models with known cost class. Mock fixtures are frozen test data, not current provider catalogues.
+- `groq`'s mock fixtures (`llama-3.3-70b-versatile`, `llama-3.1-8b-instant`) are stale relative to the official model page fetched 17 December 2026, which lists `openai/gpt-oss-120b` and `openai/gpt-oss-20b` as production models with published prices and marks `llama-3.3-70b-versatile` as enterprise/contact-sales. Live allowlisting must use re-checked official ids only.
+- Official pages re-fetched for the first-live-provider review (17 December 2026): Groq [rate limits](https://console.groq.com/docs/rate-limits), [models](https://console.groq.com/docs/models), [your data](https://console.groq.com/docs/your-data), [OpenRouter limits](https://openrouter.ai/docs/api-reference/limits), [Cloudflare Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/), [Mistral usage/rate limits](https://docs.mistral.ai/deployment/laplateforme/tier/), [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing) and [Gemini API terms](https://ai.google.dev/gemini-api/terms). These were documentation reads only, not provider calls. The results and recommendation are in [FIRST_LIVE_PROVIDER_SELECTION.md](./FIRST_LIVE_PROVIDER_SELECTION.md).
+- The registry verification dates remain `2026-12-16`; any future live activation must re-check all sources on the activation day. No OAuth flow, native Azure/Bedrock adapter, custom live endpoint or provider spend was added in Phase 5C.1.

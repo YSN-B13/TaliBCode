@@ -2,7 +2,7 @@
 
 TaliBCode is a learning-focused coding studio for university and engineering students, with particular attention to Moroccan students. The application is a guest exercise notebook with a bilingual conversational tutor panel: students pick a programming exercise, predict what a snippet does, reveal an authored hint, keep temporary scratchpad notes, and discuss the exercise in English or French.
 
-This repository is in an engineering-foundation phase. The conversation panel is a **local, simulated prototype**: it has no activated model provider, no real inference, no accounts, no persistent storage and no code execution. Every reply is deterministic, labelled as simulated or as a mock-provider answer, and produced inside this repository. Phase 5A adds a provider adapter behind fail-closed approval gates, but it stays inactive. Phase 5B adds a provider manager at `/provider` (honest provider catalogue, BYOK connections, encrypted server-side credentials, model discovery/manual entry, default and bounded fallback configuration) verified only with deterministic mocks; saving a key never activates live inference. The product's real AI capability still requires founder decisions D-08-D-15 and the proposed architecture ADRs including [ADR-015](docs/decisions/ADR-015-PROVIDER_MANAGEMENT.md).
+This repository is in an engineering-foundation phase. The conversation panel is a **local, simulated prototype**: it has no activated model provider, no real inference, no accounts, no persistent storage and no code execution. Every reply is deterministic, labelled as simulated or as a mock-provider answer, and produced inside this repository. Phase 5A adds a provider adapter behind fail-closed approval gates, but it stays inactive. Phase 5B adds a provider manager at `/provider` (honest provider catalogue, BYOK connections, encrypted server-side credentials, model discovery/manual entry, default and bounded fallback configuration) verified only with deterministic mocks; saving a key never activates live inference. Phase 5C.1 is a readiness pass only: cumulative worst-case fallback reservation, conservative fallback settlement, connection lifecycle labels, model search, expandable diagnostics, connection-time endpoint revalidation helper and redirect/cache hardening. It adds no live provider, database adapter or spending. The product's real AI capability still requires founder decisions D-08-D-15, [ADR-015](docs/decisions/ADR-015-PROVIDER_MANAGEMENT.md), [ADR-016](docs/decisions/ADR-016-DURABLE_STORAGE.md) and the [founder decision package](docs/decisions/FOUNDER_DECISIONS_REQUIRED.md).
 
 ## Prerequisites
 
@@ -59,8 +59,8 @@ This may require `sudo` for the OS packages.
 | `npm run build` | Create a production build and run framework type checking. |
 | `npm run start` | Serve the production build (run `npm run build` first). |
 | `npm run test:e2e` | Build, start the production server on port 3100 and run Playwright browser tests. |
-| `npm run eval:live` | Opt-in live model evaluation. Refuses to run without explicit Phase 5B authorization and a spend cap; never part of CI. |
-| `npm audit --audit-level=low` | Audit installed packages; the Phase 3, 4, 5A and 5B baselines report 0 vulnerabilities. |
+| `npm run eval:live` | Opt-in live model evaluation. Refuses to run without explicit Phase 5B/5C.2 authorization and a spend cap; never part of CI or the current simulated build. |
+| `npm audit --audit-level=low` | Audit installed packages; the Phase 3, 4, 5A, 5B and 5C.1 baselines report 0 vulnerabilities. |
 
 The browser tests deliberately run against a production build because the stale-hint regression only appeared in that mode. They never call a real model provider and need no AI credentials. The chat tests drive the deterministic simulator, including prototype-only `/simulate …` commands. Provider-manager browser tests use deterministic mock adapters and a test-only `TALIB_CREDENTIAL_KEY` injected by `playwright.config.ts`; local/plain-HTTP endpoints are rejected in the production test build.
 
@@ -155,6 +155,11 @@ The commands are the same on all platforms. On Windows, Playwright uses the down
 - [Phase 4 conversational prototype report](docs/reports/PHASE_04_CONVERSATIONAL_PROTOTYPE_REPORT.md)
 - [Phase 5A AI integration report](docs/reports/PHASE_05_AI_INTEGRATION_REPORT.md)
 - [Phase 5B provider management report](docs/reports/PHASE_05B_PROVIDER_MANAGEMENT_REPORT.md)
+- [Phase 5C.1 live provider readiness report](docs/reports/PHASE_05C1_LIVE_PROVIDER_READINESS_REPORT.md)
+- [Live provider readiness specification](docs/specs/LIVE_PROVIDER_READINESS.md)
+- [Founder decisions required](docs/decisions/FOUNDER_DECISIONS_REQUIRED.md)
+- [ADR-016 durable storage](docs/decisions/ADR-016-DURABLE_STORAGE.md)
+- [First live-provider selection](docs/research/FIRST_LIVE_PROVIDER_SELECTION.md)
 - [AI behaviour evaluations](evals/README.md)
 - [AI infrastructure spike](docs/research/AI_INFRASTRUCTURE_SPIKE.md)
 

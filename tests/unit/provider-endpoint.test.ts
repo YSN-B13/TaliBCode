@@ -5,6 +5,7 @@ import {
   endpointPolicyFromEnv,
   isLoopbackAddress,
   isPrivateAddress,
+  revalidateEndpointForDispatch,
   validateEndpoint,
   type EndpointPolicy,
 } from "@/lib/providers/endpoint";
@@ -157,6 +158,34 @@ describe("endpoint validation", () => {
 
   it("never follows redirects and never caches endpoint checks", () => {
     expect(ENDPOINT_FETCH_OPTIONS).toEqual({ redirect: "error", cache: "no-store" });
+  });
+
+  it("requires a fresh DNS check before dispatch to stop rebinding", async () => {
+    // No resolver configured: fail closed even if the URL looks public.
+    await expect(
+      revalidateEndpointForDispatch("https://example.com/v1", { allowLocal: false }),
+    ).rejects.toMatchObject({ code: "ENDPOINT_INVALID" });
+
+    // The same hostname that was public at save time now resolves to loopback.
+    await expect(
+      revalidateEndpointForDispatch("https://rebind.example.com/v1", {
+        allowLocal: false,
+        resolver: async () => ["127.0.0.1"],
+      }),
+    ).rejects.toMatchObject({ code: "ENDPOINT_INVALID" });
+
+    await expect(
+      revalidateEndpointForDispatch("https://rebind.example.com/v1", {
+        allowLocal: false,
+        resolver: async () => ["10.0.0.8"],
+      }),
+    ).rejects.toMatchObject({ code: "ENDPOINT_INVALID" });
+
+    const ok = await revalidateEndpointForDispatch("https://api.example.com/v1", {
+      allowLocal: false,
+      resolver: async () => ["93.184.216.34"],
+    });
+    expect(ok.url).toBe("https://api.example.com/v1");
   });
 
   it("derives local policy from environment and refuses it in production", () => {

@@ -341,7 +341,7 @@ describe("FallbackChatGateway", () => {
     expect(secondary.requests).toHaveLength(0);
   });
 
-  it("reserves the maximum token estimate across candidates", () => {
+  it("reserves the cumulative worst case across every candidate", () => {
     const gateway = new FallbackChatGateway([
       { id: "a", gateway: new StubGateway({ maxTokensValue: 120 }) },
       { id: "b", gateway: new StubGateway({ maxTokensValue: 450 }) },
@@ -355,7 +355,34 @@ describe("FallbackChatGateway", () => {
         temperature: 0.2,
         providerIdempotencyKey: "req-5",
       }),
-    ).toBe(450);
+    ).toBe(570);
+    expect(gateway.failedAttemptCount).toBe(0);
+  });
+
+  it("counts failed attempts so a caller can settle conservatively", async () => {
+    const primary = new StubGateway({
+      failWith: new AppError("PROVIDER_UNAVAILABLE", { providerFailureKind: "network" }),
+    });
+    const secondary = new StubGateway();
+    const gateway = new FallbackChatGateway([
+      { id: "primary", gateway: primary },
+      { id: "secondary", gateway: secondary },
+    ]);
+    await collect(
+      gateway.stream(
+        {
+          modelId: "primary",
+          system: [],
+          messages: [],
+          maxOutputTokens: 100,
+          temperature: 0.2,
+          providerIdempotencyKey: "req-6",
+        },
+        new AbortController().signal,
+      ),
+    );
+    expect(gateway.answeredModelId).toBe("secondary");
+    expect(gateway.failedAttemptCount).toBe(1);
   });
 });
 

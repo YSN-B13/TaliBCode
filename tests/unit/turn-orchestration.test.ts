@@ -17,6 +17,7 @@ import {
   MemorySpendLedger,
 } from "@/lib/infrastructure/memory/stores";
 import { NoopTelemetry } from "@/lib/infrastructure/telemetry";
+import type { AuthorizedModel, AuthorizedModelResolver } from "@/lib/providers/types";
 
 type Step = ModelChunk | { waitForAbort: true };
 
@@ -75,6 +76,7 @@ function setup(options: {
   gateway?: ChatModelGateway;
   ledger?: SpendLedger;
   rateLimiter?: RateLimiter;
+  modelResolver?: AuthorizedModelResolver;
   now?: number;
 } = {}) {
   let now = options.now ?? 1_000;
@@ -88,7 +90,15 @@ function setup(options: {
   const conversations = new MemoryConversationStore(clock);
   const gateway = options.gateway ?? new ScriptedGateway();
   const rateLimiter = options.rateLimiter ?? new MemoryRateLimiter(clock);
-  const deps = { clock, conversations, ledger, rateLimiter, gateway, telemetry: new NoopTelemetry() };
+  const deps = {
+    clock,
+    conversations,
+    ledger,
+    rateLimiter,
+    gateway,
+    telemetry: new NoopTelemetry(),
+    ...(options.modelResolver ? { modelResolver: options.modelResolver } : {}),
+  };
   return {
     deps,
     ledger,
@@ -270,6 +280,173 @@ describe("turn orchestration", () => {
 
     expect(ledger.reservationState(`guest:${GUEST}`, request.requestId)).toBe("unknown");
     expect(ledger.remaining(`guest:${GUEST}`)).toBe(LIMITS.guestTokenAllowance - 1_000);
+  });
+
+  function authorizedModel(input: {
+    id: string;
+    maxTokens: number;
+    stream: () => AsyncGenerator<ModelChunk>;
+    fallbacks?: AuthorizedModel[];
+  }): AuthorizedModel {
+    return {
+      id: input.id,
+      label: input.id,
+      lane: "free",
+      costClass: "free",
+      mock: false,
+      gateway: {
+        kind: "provider",
+        billing: "metered",
+        mock: false,
+        maxTokens: () => input.maxTokens,
+        stream: input.stream,
+      },
+      temperature: 0.2,
+      maxOutputTokens: 100,
+      maxAssumedInputTokens: 0,
+      maxAssumedOutputTokens: 100,
+      fallbacks: input.fallbacks ?? [],
+    };
+  }
+
+  it("reserves and settles the cumulative worst case when a fallback answers", async () => {
+    const fallback = authorizedModel({
+      id: "fallback",
+      maxTokens: 450,
+      stream: async function* () {
+        yield { type: "text", text: "fallback answer" };
+        yield { type: "usage", usage: { inputTokens: 5, outputTokens: 4 } };
+        yield { type: "finish", reason: "stop" };
+      },
+    });
+    const primary = authorizedModel({
+      id: "primary",
+      maxTokens: 300,
+      stream: async function* () {
+        throw new AppError("PROVIDER_UNAVAILABLE", { providerFailureKind: "network" });
+      },
+      fallbacks: [fallback],
+    });
+    const resolver: AuthorizedModelResolver = {
+      resolve: () => primary,
+      list: () => [],
+    };
+    const { deps, ledger } = setup({ modelResolver: resolver });
+    const request = body({ modelId: "primary" });
+
+    const events = await run(await beginTurn({ guestHash: GUEST, request, deps }));
+
+    expect(deltaText(events)).toBe("fallback answer");
+    expect(ledger.reservationState(`guest:${GUEST}`, request.requestId)).toBe("settled");
+    // 300 + 450: the failed primary may already have consumed input tokens, so
+    // the whole cumulative reservation is charged rather than only the final
+    // attempt's reported usage.
+    expect(ledger.remaining(`guest:${GUEST}`)).toBe(LIMITS.guestTokenAllowance - 750);
+    expect(ledger.remaining("global:free")).toBe(LIMITS.globalFreeTokenAllowance - 750);
+  });
+
+  it("keeps the full cumulative reservation when every fallback attempt fails", async () => {
+    const fallback = authorizedModel({
+      id: "fallback",
+      maxTokens: 450,
+      stream: async function* () {
+        throw new AppError("PROVIDER_UNAVAILABLE", { providerFailureKind: "network" });
+      },
+    });
+    const primary = authorizedModel({
+      id: "primary",
+      maxTokens: 300,
+      stream: async function* () {
+        throw new AppError("PROVIDER_UNAVAILABLE", { providerFailureKind: "network" });
+      },
+      fallbacks: [fallback],
+    });
+    const resolver: AuthorizedModelResolver = {
+      resolve: () => primary,
+      list: () => [],
+    };
+    const { deps, ledger } = setup({ modelResolver: resolver });
+    const request = body({ modelId: "primary" });
+
+    const events = await run(await beginTurn({ guestHash: GUEST, request, deps }));
+
+    expect(events.at(-1)).toMatchObject({
+      type: "error",
+      error: { code: "PROVIDER_UNAVAILABLE" },
+    });
+    expect(ledger.reservationState(`guest:${GUEST}`, request.requestId)).toBe("unknown");
+    expect(ledger.remaining(`guest:${GUEST}`)).toBe(LIMITS.guestTokenAllowance - 750);
+  });
+
+  it("uses the conservative token estimate when the provider reports no usage", async () => {
+    const gateway = new ScriptedGateway([
+      { type: "text", text: "Answer without usage" },
+      { type: "finish", reason: "stop" },
+    ]);
+    const { deps, ledger } = setup({ gateway });
+    const request = body();
+
+    const events = await run(await beginTurn({ guestHash: GUEST, request, deps }));
+
+    expect(deltaText(events)).toBe("Answer without usage");
+    expect(ledger.reservationState(`guest:${GUEST}`, request.requestId)).toBe("settled");
+    const spent = LIMITS.guestTokenAllowance - ledger.remaining(`guest:${GUEST}`);
+    // No usage chunk: the settlement uses the estimated input plus output
+    // tokens rather than treating the turn as free or as unknown billing.
+    expect(spent).toBeGreaterThan(0);
+    expect(spent).toBeLessThan(LIMITS.guestTokenAllowance);
+  });
+
+  it("cannot exceed the shared budget when concurrent turns reserve cumulative fallbacks", async () => {
+    const fallback = authorizedModel({
+      id: "fallback",
+      maxTokens: 450,
+      stream: async function* () {
+        yield { type: "text", text: "fallback" };
+        yield { type: "finish", reason: "stop" };
+      },
+    });
+    const primary = authorizedModel({
+      id: "primary",
+      maxTokens: 300,
+      stream: async function* () {
+        yield { type: "text", text: "primary" };
+        yield { type: "usage", usage: { inputTokens: 5, outputTokens: 3 } };
+        yield { type: "finish", reason: "stop" };
+      },
+      fallbacks: [fallback],
+    });
+    const resolver: AuthorizedModelResolver = {
+      resolve: () => primary,
+      list: () => [],
+    };
+    const ledger = new MemorySpendLedger({ globalFree: 1_000, guest: 60_000 });
+    const { deps } = setup({ ledger, modelResolver: resolver });
+
+    // Each turn reserves 300 + 450 = 750. Two concurrent turns need 1,500, so
+    // exactly one can be authorized against a 1,000-token shared budget.
+    const [first, second] = await Promise.allSettled([
+      beginTurn({ guestHash: "guest-a", request: body(), deps }),
+      beginTurn({ guestHash: "guest-b", request: body(), deps }),
+    ]);
+
+    expect(first.status).toBe("fulfilled");
+    expect(second.status).toBe("rejected");
+    if (second.status === "rejected") {
+      expect(second.reason).toMatchObject({ code: "FREE_LANE_UNAVAILABLE" });
+    }
+    // The winner holds its full 750-token cumulative reservation while the
+    // loser is denied, so the shared lane never over-commits.
+    expect(ledger.remaining("global:free")).toBe(250);
+
+    if (first.status === "fulfilled") {
+      await run(first.value);
+    }
+    // The primary answered with reported usage (5 + 3), so settlement
+    // releases the unused portion of the cumulative reservation.
+    expect(ledger.remaining("global:free")).toBe(1_000 - 8);
+    expect(ledger.remaining("guest:guest-a")).toBe(60_000 - 8);
+    expect(ledger.remaining("guest:guest-b")).toBe(60_000);
   });
 
   it("does not forward prototype simulation context to a real adapter", async () => {

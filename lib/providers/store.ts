@@ -1,4 +1,5 @@
 import type {
+  ConnectionLifecycle,
   ModelConfiguration,
   ProviderConnectionView,
   StoredCredential,
@@ -134,6 +135,19 @@ export class MemoryProviderRepository {
   }
 }
 
+function lifecycleOf(connection: StoredProviderConnection): ConnectionLifecycle {
+  if (connection.credentials.length === 0) return "disconnected";
+  if (connection.status === "mock-verified") return "mock-verified";
+  if (
+    connection.status === "invalid" ||
+    connection.status === "rate-limited" ||
+    connection.status === "unavailable"
+  ) {
+    return "connection-error";
+  }
+  return "configured";
+}
+
 export function toConnectionView(connection: StoredProviderConnection): ProviderConnectionView {
   const definition = getProvider(connection.providerId);
   return {
@@ -148,6 +162,7 @@ export function toConnectionView(connection: StoredProviderConnection): Provider
     ...(connection.activeCredentialId ? { activeCredentialId: connection.activeCredentialId } : {}),
     models: connection.models.map((model) => ({ ...model })),
     status: connection.status,
+    lifecycle: lifecycleOf(connection),
     ...(connection.verifiedAt !== undefined ? { verifiedAt: connection.verifiedAt } : {}),
     ...(connection.lastErrorCode ? { lastErrorCode: connection.lastErrorCode } : {}),
     createdAt: connection.createdAt,

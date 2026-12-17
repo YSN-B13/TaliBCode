@@ -56,11 +56,29 @@ export class FallbackChatGateway implements ChatModelGateway {
     return this.answered;
   }
 
+  /** Number of candidates that were tried and failed before this point. */
+  get failedAttemptCount(): number {
+    return this.attempts.reduce(
+      (count, attempt) => count + (attempt.outcome === "failed" ? 1 : 0),
+      0,
+    );
+  }
+
+  /**
+   * Cumulative worst-case reservation.
+   *
+   * Every eligible candidate may be dispatched, and a failed attempt can still
+   * be billed for the input it consumed. Reserving only the largest single
+   * estimate would let N billable attempts exceed the held amount, so the
+   * reservation is the sum of all candidate estimates. The turn then settles
+   * the full reservation whenever any attempt failed, because the failed
+   * attempts' real usage is unknown.
+   */
   maxTokens(request: ModelRequest): number {
-    return Math.max(
-      ...this.candidates.map((candidate) =>
-        candidate.gateway.maxTokens({ ...request, modelId: candidate.id }),
-      ),
+    return this.candidates.reduce(
+      (total, candidate) =>
+        total + candidate.gateway.maxTokens({ ...request, modelId: candidate.id }),
+      0,
     );
   }
 

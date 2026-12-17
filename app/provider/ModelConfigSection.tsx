@@ -49,6 +49,7 @@ export default function ModelConfigSection({
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [syncedAt, setSyncedAt] = useState(catalogue.config.updatedAt);
+  const [modelQuery, setModelQuery] = useState("");
 
   // Re-sync the form when a save returns a newer configuration. Adjusting
   // state during render is the React-recommended alternative to an effect.
@@ -71,6 +72,17 @@ export default function ModelConfigSection({
     (model) =>
       !fallbackIds.includes(model.id) && fallbackCandidateAllowed(primary, model),
   );
+
+  const normalisedQuery = modelQuery.trim().toLowerCase();
+  const matchesQuery = (model: ChatModelView): boolean =>
+    normalisedQuery.length === 0 ||
+    `${model.label} ${model.providerName}`.toLowerCase().includes(normalisedQuery);
+  // Always keep the current selection visible even when it does not match the
+  // filter, so filtering never silently drops the configured default.
+  const visibleModels = models.filter(
+    (model) => matchesQuery(model) || model.id === defaultModelId,
+  );
+  const visibleEligibleToAdd = eligibleToAdd.filter(matchesQuery);
 
   const handleDefaultChange = (nextId: string) => {
     setDefaultModelId(nextId);
@@ -126,7 +138,16 @@ export default function ModelConfigSection({
       {models.length === 0 ? (
         <p className="provider-note">{t.provider.noChatModels}</p>
       ) : (
-        <form className="provider-form provider-config-form" onSubmit={submit}>
+        <form className="provider-form provider-config-form" onSubmit={submit} aria-busy={busy}>
+          <label className="provider-field">
+            {t.provider.modelSearchLabel}
+            <input
+              type="search"
+              value={modelQuery}
+              placeholder={t.provider.modelSearchPlaceholder}
+              onChange={(event) => setModelQuery(event.target.value)}
+            />
+          </label>
           <label className="provider-field">
             {t.provider.defaultModel}
             <select
@@ -134,13 +155,16 @@ export default function ModelConfigSection({
               onChange={(event) => handleDefaultChange(event.target.value)}
             >
               <option value="">{t.provider.defaultModelNone}</option>
-              {models.map((model) => (
+              {visibleModels.map((model) => (
                 <option key={model.id} value={model.id}>
                   {modelLabel(t, model)}
                 </option>
               ))}
             </select>
           </label>
+          {visibleModels.length === 0 && (
+            <p className="provider-note">{t.provider.modelSearchNoMatch}</p>
+          )}
 
           <label className="provider-check">
             <input
@@ -195,7 +219,7 @@ export default function ModelConfigSection({
               {t.provider.fallbackSelectLabel}
               <select
                 value=""
-                disabled={eligibleToAdd.length === 0 || fallbackIds.length >= 3}
+                disabled={visibleEligibleToAdd.length === 0 || fallbackIds.length >= 3}
                 onChange={(event) => {
                   const value = event.target.value;
                   if (!value) return;
@@ -205,13 +229,16 @@ export default function ModelConfigSection({
                 }}
               >
                 <option value="">{t.provider.addFallback}</option>
-                {eligibleToAdd.map((model) => (
+                {visibleEligibleToAdd.map((model) => (
                   <option key={model.id} value={model.id}>
                     {modelLabel(t, model)}
                   </option>
                 ))}
               </select>
             </label>
+            {eligibleToAdd.length > 0 && visibleEligibleToAdd.length === 0 && (
+              <p className="provider-hint">{t.provider.modelSearchNoMatch}</p>
+            )}
           </div>
 
           <div className="provider-config-grid">

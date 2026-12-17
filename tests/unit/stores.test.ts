@@ -110,6 +110,44 @@ describe("spend ledger", () => {
     expect(instance.reservationState("guest:a", "req_1")).toBe("released");
     expect(instance.remaining("guest:a")).toBe(50);
   });
+
+  it("cannot double-reserve the same request id", () => {
+    const instance = ledger();
+    expect(instance.hold("guest:a", "req_1", 20)).toBe(true);
+    expect(instance.hold("guest:a", "req_1", 20)).toBe(false);
+    expect(instance.remaining("guest:a")).toBe(30);
+    // Even after settlement the request id stays consumed, so a replayed turn
+    // can never be re-held under the same id.
+    instance.settleRequest("guest:a", "req_1", 5);
+    expect(instance.hold("guest:a", "req_1", 20)).toBe(false);
+  });
+
+  it("admits only one of several concurrent holds when funds are tight", async () => {
+    const instance = ledger();
+    // Guest limit is 50; two 40-token holds cannot both succeed.
+    const results = await Promise.all([
+      Promise.resolve().then(() => instance.hold("guest:a", "req_a", 40)),
+      Promise.resolve().then(() => instance.hold("guest:a", "req_b", 40)),
+      Promise.resolve().then(() => instance.hold("guest:a", "req_c", 40)),
+    ]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(instance.remaining("guest:a")).toBe(10);
+  });
+
+  it("loses all reservation state on restart and cannot reconcile unknown holds", () => {
+    const instance = ledger();
+    instance.hold("guest:a", "req_1", 20);
+    instance.markDispatched("guest:a", "req_1");
+    instance.markUnknown("guest:a", "req_1");
+    expect(instance.remaining("guest:a")).toBe(30);
+
+    // Documented limitation: the memory ledger is process-local. A new
+    // instance starts with a full allowance and no memory of the unknown hold,
+    // so reconciliation requires the durable adapter proposed in ADR-016.
+    const restarted = ledger();
+    expect(restarted.remaining("guest:a")).toBe(50);
+    expect(restarted.reservationState("guest:a", "req_1")).toBeUndefined();
+  });
 });
 
 describe("rate limiter", () => {

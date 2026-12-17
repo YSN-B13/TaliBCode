@@ -151,6 +151,12 @@ button:disabled { opacity:.55; cursor:default; }
 .provider-diagnostics { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 16px 20px; display: grid; gap: 8px; }
 .provider-diagnostics h2 { font-size: 18px; margin: 0; }
 .provider-diagnostics ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; display: grid; gap: 3px; }
+.provider-diagnostics-essential { color: var(--ink) !important; }
+.provider-connected { display: grid; gap: 12px; }
+.provider-connected h2 { font-size: clamp(20px, 2.4vw, 26px); margin: 0; }
+.provider-connected-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.provider-connected-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 12px 14px; min-width: 0; }
+.provider-connected-info { min-width: 0; display: grid; gap: 4px; }
 .provider-catalogue { display: grid; gap: 18px; }
 .provider-filters { display: grid; gap: 12px; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); align-items: end; }
 .provider-filter-row { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -164,6 +170,8 @@ button:disabled { opacity:.55; cursor:default; }
 .provider-card .provider-actions { margin-top: auto; }
 .provider-status { display: inline-block; padding: 3px 9px; border: 1px solid var(--line); border-radius: 999px; font: 600 10px/1.5 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
 .provider-status-available, .provider-status-mock-verified { border-color: #6fae95; color: #b1decd; }
+.provider-status-configured, .provider-status-live-verified { border-color: var(--violet); color: var(--violet); }
+.provider-status-connection-error { border-color: #6b3a34; color: #ffb4a8; }
 .provider-status-experimental, .provider-status-unverified { border-color: var(--violet); color: var(--violet); }
 .provider-status-planned, .provider-status-unavailable, .provider-status-invalid, .provider-status-rate-limited, .provider-status-disconnected { border-color: #6b3a34; color: #ffb4a8; }
 .provider-tag { display: inline-block; padding: 2px 7px; border: 1px solid var(--line); border-radius: 6px; font: 600 10px/1.5 var(--mono); letter-spacing: .06em; color: var(--muted); overflow-wrap: anywhere; }

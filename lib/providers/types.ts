@@ -32,6 +32,18 @@ export type ConnectionStatus =
   | "unavailable"
   | "disconnected";
 
+/**
+ * Coarse lifecycle shown in the UI. `live-verified` is reserved for a future
+ * approved live check; this build can only reach `configured`,
+ * `mock-verified`, `connection-error` and `disconnected`.
+ */
+export type ConnectionLifecycle =
+  | "configured"
+  | "mock-verified"
+  | "live-verified"
+  | "connection-error"
+  | "disconnected";
+
 export type ProviderFieldKey =
   | "apiKey"
   | "accountId"
@@ -160,6 +172,7 @@ export interface ProviderConnectionView {
   activeCredentialId?: string;
   models: ModelDescriptor[];
   status: ConnectionStatus;
+  lifecycle: ConnectionLifecycle;
   verifiedAt?: number;
   lastErrorCode?: string;
   createdAt: number;

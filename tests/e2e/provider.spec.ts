@@ -244,6 +244,77 @@ test.describe("provider manager", () => {
       fullPage: false,
     });
   });
+
+  test("shows connected providers, model filtering and expandable diagnostics in EN and FR", async ({
+    page,
+  }) => {
+    const dialog = await connectMockProvider(page);
+    await dialog.getByRole("button", { name: "Close" }).click();
+
+    const connected = page.getByRole("region", { name: "Your connected providers" });
+    await expect(connected).toBeVisible();
+    await expect(connected).toContainText("Mock provider");
+    await expect(connected).toContainText("Local mock");
+    await expect(connected).toContainText("Mock-verified");
+    await expect(connected).toContainText("5 model(s)");
+
+    // Lengthy storage/encryption details live behind an accessible disclosure,
+    // while the essential "inference disabled / mock only" warnings stay visible.
+    const details = page.locator("details.provider-disclosure", {
+      hasText: "Storage and encryption details",
+    });
+    await details.locator("summary").click();
+    await expect(details).toBeVisible();
+    await expect(details).toContainText(
+      "Settings storage: in-memory only (cleared on restart)",
+    );
+    await expect(page.getByText("Live inference: disabled")).toBeVisible();
+
+    // Filtering the model selector keeps only matching models.
+    const filter = page.getByLabel("Filter models");
+    await filter.fill("Mock Tutor Fast");
+    const options = page.getByLabel("Default model").locator("option");
+    await expect(options).toHaveCount(2);
+    await filter.fill("");
+
+    for (const viewport of [
+      { width: 1440, height: 1000, name: "desktop" },
+      { width: 768, height: 1024, name: "tablet" },
+      { width: 390, height: 844, name: "mobile" },
+    ]) {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+      await page.screenshot({
+        path: `${ASSETS}/phase-05c1-provider-en-${viewport.name}.png`,
+        fullPage: false,
+      });
+    }
+
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.getByLabel("Interface language").selectOption("fr");
+    await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+    await expect(page.getByText("Tes fournisseurs connectés")).toBeVisible();
+    await expect(page.getByText("Inférence en direct : désactivée")).toBeVisible();
+
+    for (const viewport of [
+      { width: 1440, height: 1000, name: "desktop" },
+      { width: 768, height: 1024, name: "tablet" },
+      { width: 390, height: 844, name: "mobile" },
+    ]) {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+      await page.screenshot({
+        path: `${ASSETS}/phase-05c1-provider-fr-${viewport.name}.png`,
+        fullPage: false,
+      });
+    }
+  });
 });
 
 async function letDialogEscape(dialog: Locator) {
